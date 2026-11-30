@@ -357,6 +357,16 @@ class NativeImageManifestTest(unittest.TestCase):
             "Could not stage verified private source bytes.": "PRIVATE_STAGING",
             "PREPROD source changed during snapshot.": "SOURCE_DRIFT",
             "PREPROD FR/EN WebP bytes differ.": "IMAGE_BYTES_MISMATCH",
+            "PREPROD mapped Article is missing NL.": "ARTICLE_MAPPING_NL",
+            "PREPROD Article NL_TITLE drift.": "ARTICLE_TEXT_DRIFT_NL_TITLE",
+            "PREPROD Article NL_SHORT_DESCRIPTION drift.": "ARTICLE_TEXT_DRIFT_NL_SHORT_DESCRIPTION",
+            "PREPROD Article NL_BODY_HTML drift.": "ARTICLE_TEXT_DRIFT_NL_BODY_HTML",
+            "PREPROD Article NL_CATEGORY drift.": "ARTICLE_TEXT_DRIFT_NL_CATEGORY",
+            "PREPROD NL image File ID is missing.": "IMAGE_FID_MISSING_NL",
+            "PREPROD NL File entity is missing or temporary.": "FILE_ENTITY_NL",
+            "NL File URI must remain in Drupal articles storage.": "FILE_URI_NL",
+            "NL ALT must be bounded plain text.": "ALT_INVALID_NL",
+            "PREPROD FR/NL WebP bytes or metadata differ.": "IMAGE_BYTES_OR_METADATA_MISMATCH_NL",
             "secret=/private/untrusted-exception": "UNKNOWN",
         }
         probe = self.base / "reader-failure-probe.php"
@@ -445,6 +455,61 @@ class NativeImageManifestTest(unittest.TestCase):
                                            capture_output=True, text=True, timeout=10)
                 self.assertEqual(completed.returncode, 0, completed.stderr)
                 self.assertEqual(completed.stdout, result)
+
+    def test_trilingual_reader_accepts_only_verified_identical_file_bytes(self):
+        source = (ROOT / "runner/editorial-native-image-source.php").read_text(encoding="utf-8")
+        self.assertNotIn("(int) $nlFid !== (int) $frFid", source)
+        self.assertIn("$nlFile = $manager->getStorage('file')->load((int) $nlFid);", source)
+        self.assertIn("$nlFile->isTemporary()", source)
+        self.assertIn("$nlFilename !== $nlParts[1]", source)
+        self.assertIn("str_starts_with($nlReal, rtrim($root, '/') . DIRECTORY_SEPARATOR)", source)
+        self.assertIn("file_get_contents($nlUri, FALSE, NULL, 0, 5000001)", source)
+        self.assertIn("$nlFile->getMimeType() !== 'image/webp'", source)
+        self.assertIn("(int) $nlFile->getSize() !== strlen($nlBytes)", source)
+        self.assertIn("hash_equals(hash('sha256', $bytes), hash('sha256', $nlBytes))", source)
+        self.assertIn("hash_file('sha256', $nlUri)", source)
+        self.assertIn("(int) $fresh->getTranslation('nl')->get('field_feature_image')->target_id !== (int) $nlFid", source)
+        self.assertIn("'fid' => (int) $frFid", source)
+
+    def test_nl_byte_validation_executes_against_synthetic_files(self):
+        """Execute the actual bounded NL byte gate, without Drupal or remote access."""
+        import shutil
+        import subprocess
+        php = shutil.which("php")
+        self.assertIsNotNone(php)
+        source = (ROOT / "runner/editorial-native-image-source.php").read_text(encoding="utf-8")
+        start = source.index("  if ($isTrilingual) {\n    $nlBytes =")
+        end = source.index("  $info = getimagesizefromstring($bytes);", start)
+        probe = self.base / "nl-byte-probe.php"
+        probe.write_text(
+            "<?php\n"
+            "$isTrilingual = true; $bytes = file_get_contents($argv[1]); "
+            "$nlUri = $argv[2]; "
+            "$nlFile = new class($argv[3], (int) $argv[4]) { "
+            "public function __construct(private string $mime, private int $size) {} "
+            "public function getMimeType(): string { return $this->mime; } "
+            "public function getSize(): int { return $this->size; } }; "
+            "try {\n" + source[start:end] +
+            "echo 'PASS'; } catch (RuntimeException $e) { echo $e->getMessage(); exit(1); }\n",
+            encoding="utf-8",
+        )
+        nl = self.base / "another-file.webp"
+        cases = [
+            (WEBP, "image/webp", len(WEBP), True),
+            (WEBP[:-1] + bytes([WEBP[-1] ^ 1]), "image/webp", len(WEBP), False),
+            (WEBP, "image/png", len(WEBP), False),
+            (WEBP, "image/webp", len(WEBP) + 1, False),
+            (b"", "image/webp", 0, False),
+        ]
+        for data, mime, size, accepted in cases:
+            with self.subTest(mime=mime, size=size, accepted=accepted):
+                nl.write_bytes(data)
+                result = subprocess.run(
+                    [php, str(probe), str(self.asset), str(nl), mime, str(size)],
+                    capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual(result.returncode, 0 if accepted else 1, result.stderr)
+                self.assertEqual(result.stdout, "PASS" if accepted else "PREPROD FR/NL WebP bytes or metadata differ.")
 
     def test_two_file_refs_keep_manifest_identity_and_recheck(self):
         source = (ROOT / "runner/editorial-native-image-source.php").read_text(encoding="utf-8")

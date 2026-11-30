@@ -10,7 +10,14 @@ Feature-image primitive: #584
 
 Pour les nouveaux candidats Article schema_version=2, la promotion impose une
 parité FR/NL/EN (trois traductions Drupal, même image WebP et ALT distincts,
-URL NL PREPROD dans le GO humain exact). Le schéma historique V1 FR/EN reste
+URL NL PREPROD dans le GO humain exact). En PREPROD, des File ID distincts
+sont admis dans les trois langues seulement si chaque fichier Drupal permanent
+est validé dans le stockage borné des articles, avec un MIME WebP, une taille
+cohérente et des octets SHA-256 strictement identiques. Le manifeste conserve
+l'identité canonique FR ; la promotion PROD conserve le fichier commun.
+Préparer le HTML éditorial avec des listes simples compatibles CKEditor
+(`<li>texte</li>` pour un élément à paragraphe unique) avant le payload OWNER.
+Le schéma historique V1 FR/EN reste
 valide uniquement pour les candidats déjà établis ; aucune conversion ni
 publication implicite de leurs contenus NL existants n'est autorisée.
 
@@ -347,9 +354,12 @@ download, service, Git asset or per-Article code PR. After the image is saved,
 the existing `/agency-editorial-image inspect` route performs a read-only,
 pinned SSH/Drush File API capture for that future issue. The runner validates
 the latest owner payload/main and earlier Article apply receipt, exact Drupal
-mapping, Article FR/EN text/category, node/UUID/revision, File ID/UUID, same
-FID and plain ALT in both languages, managed local WebP filename, GD-decoded
-MIME, dimensions (up to 2400×1600) and bytes (up to 5 MB). The temporary
+mapping, Article text/category in every payload language, node/UUID/revision,
+permanent managed File references, plain localized ALT, bounded local WebP
+filename, GD-decoded MIME, dimensions (up to 2400×1600) and bytes (up to 5 MB).
+Separate PREPROD File IDs are allowed only after independent source validation,
+exact byte equality with FR and a fresh snapshot recheck. The canonical FR
+File ID/UUID and the existing PROD single-file contract remain unchanged. The temporary
 source copy is private, never attached to GitHub artifacts or issue comments.
 The bot publishes only the deterministic manifest/profile/asset SHA-256 and
 identities.

@@ -81,6 +81,18 @@ final class AgencyEditorialPublication {
     'https://einvoice.belgium.be/en/FAQ/general-questions-b2b',
   ];
 
+  /**
+   * Exact documentary sources approved for Article #1602 only.
+   */
+  private const ISSUE_1602_EXTERNAL_HREFS = [
+    'https://cheatsheetseries.owasp.org/cheatsheets/Secure_Coding_with_AI_Cheat_Sheet.html',
+    'https://csrc.nist.gov/pubs/sp/800/218/final',
+    'https://dora.dev/research/2025/dora-report/',
+    'https://github.blog/news-insights/octoverse/octoverse-commits-pushes-reach-new-highs-in-2026-as-developers-build-with-agents/',
+    'https://martinfowler.com/bliki/VibeCoding.html',
+    'https://metr.org/blog/2026-02-24-uplift-update/',
+  ];
+
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly StateInterface $state,
@@ -614,6 +626,10 @@ final class AgencyEditorialPublication {
         $allowedHref = $allowedHref || (
           $issueNumber === 1544
           && in_array($href, self::ISSUE_1544_EXTERNAL_HREFS, TRUE)
+        );
+        $allowedHref = $allowedHref || (
+          $issueNumber === 1602
+          && in_array($href, self::ISSUE_1602_EXTERNAL_HREFS, TRUE)
         );
         if (!$allowedHref) {
           throw new InvalidArgumentException(

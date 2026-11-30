@@ -126,11 +126,17 @@ try {
     }
   }
   if ($isTrilingual) {
-    if ($nl->label() !== ($payload['nl']['title'] ?? NULL)
-      || (string) $nl->get('field_short_description')->value !== ($payload['nl']['short_description'] ?? NULL)
-      || !$sameBody((string) $nl->get('body')->value, (string) ($payload['nl']['body_html'] ?? ''))
-      || (int) $nl->get('field_blog_category')->target_id !== (int) ($payload['category']['tid'] ?? 0)) {
-      throw new RuntimeException('PREPROD Article NL text/category drift.');
+    if ($nl->label() !== ($payload['nl']['title'] ?? NULL)) {
+      throw new RuntimeException('PREPROD Article NL_TITLE drift.');
+    }
+    if ((string) $nl->get('field_short_description')->value !== ($payload['nl']['short_description'] ?? NULL)) {
+      throw new RuntimeException('PREPROD Article NL_SHORT_DESCRIPTION drift.');
+    }
+    if (!$sameBody((string) $nl->get('body')->value, (string) ($payload['nl']['body_html'] ?? ''))) {
+      throw new RuntimeException('PREPROD Article NL_BODY_HTML drift.');
+    }
+    if ((int) $nl->get('field_blog_category')->target_id !== (int) ($payload['category']['tid'] ?? 0)) {
+      throw new RuntimeException('PREPROD Article NL_CATEGORY drift.');
     }
   }
   $frImage = $node->get('field_feature_image')->first();
@@ -139,8 +145,8 @@ try {
   $enFid = $enImage?->get('target_id')->getValue();
   $nlImage = $isTrilingual ? $nl->get('field_feature_image')->first() : NULL;
   $nlFid = $nlImage?->get('target_id')->getValue();
-  if ($isTrilingual && ($nlFid === NULL || (int) $nlFid <= 0 || (int) $nlFid !== (int) $frFid)) {
-    throw new RuntimeException('PREPROD NL image must reuse the same File ID.');
+  if ($isTrilingual && ($nlFid === NULL || (int) $nlFid <= 0)) {
+    throw new RuntimeException('PREPROD NL image File ID is missing.');
   }
   if ($frFid === NULL || $enFid === NULL || (int) $frFid <= 0 || (int) $enFid <= 0) {
     throw new RuntimeException('PREPROD image File ID must be identical in FR and EN.');
@@ -167,9 +173,9 @@ try {
     || !preg_match('/^[^\x00-\x1f\x7f\/\\\\]{1,128}\.webp$/iu', $filename)) {
     throw new RuntimeException('File name is not a bounded WebP filename.');
   }
-  // When translations reference two File entities, prove both bounded
-  // sources are independently valid and byte-identical before retaining the
-  // existing canonical FR FID/UUID in the unchanged manifest schema.
+  // Translations may reference separate File entities. Prove each bounded
+  // source is independently valid and byte-identical before retaining the
+  // canonical FR FID/UUID in the unchanged manifest schema.
   $enUri = $enFile->getFileUri();
   $enFilename = $enFile->getFilename();
   $enReal = is_string($enUri) ? $fileSystem->realpath($enUri) : FALSE;
@@ -181,14 +187,33 @@ try {
     || !preg_match('/^[^\x00-\x1f\x7f\/\\\\]{1,128}\.webp$/iu', $enFilename)) {
     throw new RuntimeException('File URI must remain in Drupal articles storage.');
   }
+  $nlUri = NULL;
+  $nlFile = NULL;
+  if ($isTrilingual) {
+    $nlFile = $manager->getStorage('file')->load((int) $nlFid);
+    if (!$nlFile instanceof \Drupal\file\FileInterface || $nlFile->isTemporary()) {
+      throw new RuntimeException('PREPROD NL File entity is missing or temporary.');
+    }
+    $nlUri = $nlFile->getFileUri();
+    $nlFilename = $nlFile->getFilename();
+    $nlReal = is_string($nlUri) ? $fileSystem->realpath($nlUri) : FALSE;
+    if (!is_string($nlUri)
+      || !preg_match('#^public://articles/([^/\\\\]{1,128}\.webp)$#iu', $nlUri, $nlParts)
+      || !is_string($nlReal)
+      || !str_starts_with($nlReal, rtrim($root, '/') . DIRECTORY_SEPARATOR)
+      || !is_string($nlFilename) || $nlFilename !== $nlParts[1]
+      || !preg_match('/^[^\x00-\x1f\x7f\/\\\\]{1,128}\.webp$/iu', $nlFilename)) {
+      throw new RuntimeException('NL File URI must remain in Drupal articles storage.');
+    }
+  }
   $altFr = $frImage?->get('alt')->getValue();
   $altEn = $enImage?->get('alt')->getValue();
   $altNl = $nlImage?->get('alt')->getValue();
-  foreach ($isTrilingual ? [$altFr, $altEn, $altNl] : [$altFr, $altEn] as $alt) {
+  foreach ($isTrilingual ? ['fr' => $altFr, 'en' => $altEn, 'nl' => $altNl] : ['fr' => $altFr, 'en' => $altEn] as $lang => $alt) {
     if (!is_string($alt) || trim($alt) !== $alt || $alt === ''
       || mb_strlen($alt) > 300 || strip_tags($alt) !== $alt
       || preg_match('/[\x00-\x1f\x7f]/u', $alt)) {
-      throw new RuntimeException('Both FR/EN ALT values must be bounded plain text.');
+      throw new RuntimeException($lang === 'nl' ? 'NL ALT must be bounded plain text.' : 'Both FR/EN ALT values must be bounded plain text.');
     }
   }
   $bytes = file_get_contents($uri);
@@ -204,6 +229,15 @@ try {
     || (int) $enFile->getSize() !== strlen($enBytes)
     || !hash_equals(hash('sha256', $bytes), hash('sha256', $enBytes))) {
     throw new RuntimeException('PREPROD FR/EN WebP bytes differ.');
+  }
+  if ($isTrilingual) {
+    $nlBytes = @file_get_contents($nlUri, FALSE, NULL, 0, 5000001);
+    if ($nlFile->getMimeType() !== 'image/webp'
+      || !is_string($nlBytes) || strlen($nlBytes) < 16 || strlen($nlBytes) > 5000000
+      || (int) $nlFile->getSize() !== strlen($nlBytes)
+      || !hash_equals(hash('sha256', $bytes), hash('sha256', $nlBytes))) {
+      throw new RuntimeException('PREPROD FR/NL WebP bytes or metadata differ.');
+    }
   }
   $info = getimagesizefromstring($bytes);
   $decoded = @imagecreatefromstring($bytes);
@@ -234,7 +268,8 @@ try {
       || (string) $fresh->getTranslation('nl')->get('field_feature_image')->alt !== $altNl
     ))
     || !hash_equals($assetSha, (string) hash_file('sha256', $uri))
-    || !hash_equals($assetSha, (string) hash_file('sha256', $enUri))) {
+    || !hash_equals($assetSha, (string) hash_file('sha256', $enUri))
+    || ($isTrilingual && !hash_equals($assetSha, (string) @hash_file('sha256', $nlUri)))) {
     throw new RuntimeException('PREPROD source changed during snapshot.');
   }
   $manifest = [
@@ -292,6 +327,16 @@ catch (\Throwable $exception) {
     'Could not save metadata-only manifest.' => 'PRIVATE_STAGING',
     'PREPROD FR/EN WebP bytes differ.' => 'IMAGE_BYTES_MISMATCH',
     'PREPROD source changed during snapshot.' => 'SOURCE_DRIFT',
+    'PREPROD mapped Article is missing NL.' => 'ARTICLE_MAPPING_NL',
+    'PREPROD Article NL_TITLE drift.' => 'ARTICLE_TEXT_DRIFT_NL_TITLE',
+    'PREPROD Article NL_SHORT_DESCRIPTION drift.' => 'ARTICLE_TEXT_DRIFT_NL_SHORT_DESCRIPTION',
+    'PREPROD Article NL_BODY_HTML drift.' => 'ARTICLE_TEXT_DRIFT_NL_BODY_HTML',
+    'PREPROD Article NL_CATEGORY drift.' => 'ARTICLE_TEXT_DRIFT_NL_CATEGORY',
+    'PREPROD NL image File ID is missing.' => 'IMAGE_FID_MISSING_NL',
+    'PREPROD NL File entity is missing or temporary.' => 'FILE_ENTITY_NL',
+    'NL File URI must remain in Drupal articles storage.' => 'FILE_URI_NL',
+    'NL ALT must be bounded plain text.' => 'ALT_INVALID_NL',
+    'PREPROD FR/NL WebP bytes or metadata differ.' => 'IMAGE_BYTES_OR_METADATA_MISMATCH_NL',
     default => 'UNKNOWN',
   };
   fwrite(STDERR, "NATIVE_WEBP_SOURCE=FAIL_CLOSED\n");

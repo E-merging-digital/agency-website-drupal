@@ -405,6 +405,79 @@ final class GovernedEditorialPublicationKernelTest extends KernelTestBase {
   }
 
   /**
+   * Only Article #1602 may cite the six approved sources in all languages.
+   */
+  public function testIssue1602AcceptsExactDocumentaryLinksInThreeLanguages(): void {
+    $urls = [
+      'https://cheatsheetseries.owasp.org/cheatsheets/Secure_Coding_with_AI_Cheat_Sheet.html',
+      'https://csrc.nist.gov/pubs/sp/800/218/final',
+      'https://dora.dev/research/2025/dora-report/',
+      'https://github.blog/news-insights/octoverse/octoverse-commits-pushes-reach-new-highs-in-2026-as-developers-build-with-agents/',
+      'https://martinfowler.com/bliki/VibeCoding.html',
+      'https://metr.org/blog/2026-02-24-uplift-update/',
+    ];
+    $links = implode('', array_map(
+      static fn (string $url): string => '<a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">Source</a>',
+      $urls,
+    ));
+    $payload = $this->validPayload();
+    $payload['schema_version'] = 2;
+    $payload['issue_number'] = 1602;
+    $payload['nl'] = $payload['en'];
+    foreach (['fr', 'nl', 'en'] as $langcode) {
+      $payload[$langcode]['body_html'] = '<p>' . $links . '</p>';
+    }
+    $this->publisher->validatePayload($payload, 1602);
+    self::assertCount(6, $urls);
+  }
+
+  /**
+   * The documentary exception is issue-specific and exact, not domain-wide.
+   */
+  public function testIssue1602RejectsOtherIssuesAndUrlVariants(): void {
+    $original = 'https://metr.org/blog/2026-02-24-uplift-update/';
+    $cases = [
+      [1603, $original],
+      [1602, 'http://metr.org/blog/2026-02-24-uplift-update/'],
+      [1602, $original . '?source=article'],
+      [1602, $original . '#source'],
+      [1602, $original . 'other'],
+      [1602, 'https://metr.org/'],
+      [1602, 'https://metr.org.evil.example/blog/2026-02-24-uplift-update/'],
+      [1602, 'https://metr.org@evil.example/blog/2026-02-24-uplift-update/'],
+      [1602, 'javascript:alert(1)'],
+    ];
+    foreach ($cases as [$issueNumber, $url]) {
+      $payload = $this->validPayload();
+      $payload['schema_version'] = 2;
+      $payload['issue_number'] = $issueNumber;
+      $payload['nl'] = $payload['en'];
+      $payload['nl']['body_html'] = '<p><a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">Source</a></p>';
+      try {
+        $this->publisher->validatePayload($payload, $issueNumber);
+        self::fail("External link accepted for issue $issueNumber: $url");
+      }
+      catch (\InvalidArgumentException $exception) {
+        self::assertStringContainsString('external or unsafe link', $exception->getMessage());
+      }
+    }
+  }
+
+  /**
+   * Even approved documentary URLs cannot carry active HTML attributes.
+   */
+  public function testIssue1602RejectsUnsafeAttributes(): void {
+    $payload = $this->validPayload();
+    $payload['schema_version'] = 2;
+    $payload['issue_number'] = 1602;
+    $payload['nl'] = $payload['en'];
+    $payload['nl']['body_html'] = '<p><a href="https://metr.org/blog/2026-02-24-uplift-update/" onclick="alert(1)">Source</a></p>';
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('forbidden attribute onclick');
+    $this->publisher->validatePayload($payload, 1602);
+  }
+
+  /**
    * Creates the exact fields the trusted helper may mutate.
    */
   private function createArticleFields(): void {

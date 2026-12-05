@@ -128,6 +128,20 @@ Avant toute action supplementaire, demander :
   comportement modifie ou un gate deja applicable.
 - Ajouter un nouveau gate uniquement si un risque materiel non couvert est
   demontre.
+- Pour les travaux DEV ordinaires deja autorises, appliquer le parcours direct
+  du runbook commun Infrastructure : aucun transfert entre agents, rapport
+  intermediaire ou nouvel accord facultatif par commande. Conserver les revues,
+  validations et preconditions obligatoires.
+- Appliquer la classification existante des echecs dans `AGENTS.md`
+  Infrastructure (Failure classification and external security reviews) : une
+  indisponibilite technique ou une erreur applicative n'est pas, a elle seule,
+  un refus de securite de la plateforme. Diagnostiquer la cause dans le
+  perimetre deja autorise, sans elargir les droits.
+- Ne pas inventer d'obligation de certification ou de consultation externe.
+  Un refus effectif reste opposable a l'operation refusee et ses equivalents ;
+  toute reprise exige les conditions et autorisations reellement applicables.
+  Cette clarification ne leve aucun HOLD ou CONTROLLED_STOP existant, ne
+  confere aucun acces supplementaire et ne modifie pas R14.
 - Ne pas durcir preventivement, accumuler des preuves pour elles-memes ni lancer
   une side quest d'infrastructure simplement parce qu'une amelioration est
   possible.

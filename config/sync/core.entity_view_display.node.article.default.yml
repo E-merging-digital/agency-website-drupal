@@ -6,6 +6,7 @@ dependencies:
     - field.field.node.article.body
     - field.field.node.article.field_blog_category
     - field.field.node.article.field_feature_image
+    - field.field.node.article.field_chronique_dialogue_image
     - field.field.node.article.field_sector
     - field.field.node.article.field_short_description
     - image.style.large
@@ -33,6 +34,17 @@ content:
       link: true
     third_party_settings: {  }
     weight: 1
+    region: content
+  field_chronique_dialogue_image:
+    type: image
+    label: hidden
+    settings:
+      image_link: file
+      image_style: ''
+      image_loading:
+        attribute: lazy
+    third_party_settings: {  }
+    weight: 4
     region: content
   field_feature_image:
     type: image

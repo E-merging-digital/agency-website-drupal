@@ -158,6 +158,21 @@ final class BlogViewTest extends BrowserTestBase {
       'label' => 'Feature image',
       'translatable' => TRUE,
     ])->save();
+    FieldStorageConfig::create([
+      'field_name' => 'field_chronique_dialogue_image',
+      'entity_type' => 'node',
+      'type' => 'image',
+      'cardinality' => 1,
+      'translatable' => TRUE,
+      'settings' => ['uri_scheme' => 'public'],
+    ])->save();
+    FieldConfig::create([
+      'field_name' => 'field_chronique_dialogue_image',
+      'entity_type' => 'node',
+      'bundle' => 'article',
+      'label' => 'Chronique dialogue',
+      'translatable' => TRUE,
+    ])->save();
     foreach (['default', 'teaser'] as $mode) {
       $display = EntityViewDisplay::load("node.article.$mode") ?? EntityViewDisplay::create([
         'targetEntityType' => 'node',
@@ -170,6 +185,13 @@ final class BlogViewTest extends BrowserTestBase {
         'type' => $mode === 'teaser' ? 'text_summary_or_trimmed' : 'text_default',
         'label' => 'hidden',
       ]);
+      if ($mode === 'default') {
+        $display->setComponent('field_chronique_dialogue_image', [
+          'type' => 'image',
+          'label' => 'hidden',
+          'settings' => ['image_style' => '', 'image_link' => ''],
+        ]);
+      }
       $display->setComponent('field_feature_image', [
         'type' => 'image',
         'label' => 'hidden',
@@ -250,6 +272,36 @@ final class BlogViewTest extends BrowserTestBase {
       $this->assertSession()->pageTextContains("Chronique $label");
       $this->assertSession()->elementExists('css', '.view-blog .ed-blog-card__media img[alt="Illustration ' . $label . '"]');
       $this->assertSession()->elementNotExists('css', '.view-blog #agency-feature-image');
+    }
+
+    // Once each translation gets a native second image, only this Article
+    // switches to hero-at-top + localized dialogue inside the same body.
+    foreach (['fr', 'nl', 'en'] as $langcode) {
+      $label = strtoupper($langcode);
+      $dialogueFile = $this->container->get('file.repository')->writeData(
+        $bytes, "public://chronique-dialogue-$langcode.png", FileExists::Replace
+      );
+      $dialogueFile->setPermanent();
+      $dialogueFile->save();
+      $translation = $langcode === 'fr' ? $node : $node->getTranslation($langcode);
+      $translation->set('field_chronique_dialogue_image', [
+        'target_id' => $dialogueFile->id(),
+        'alt' => "Dialogue $label",
+      ]);
+    }
+    $node->save();
+    drupal_flush_all_caches();
+    foreach (['fr', 'nl', 'en'] as $langcode) {
+      $label = strtoupper($langcode);
+      $this->getSession()->visit($this->baseUrl . "/$langcode/node/" . $node->id());
+      $this->assertSession()->statusCodeEquals(200);
+      $this->assertSession()->elementsCount('css', '.ed-article figure.ed-article__media', 2);
+      $this->assertSession()->elementExists('css', '.ed-article__shell > figure.ed-article__media img[alt="Illustration ' . $label . '"]');
+      $this->assertSession()->elementExists('css', '.ed-article__body figure.ed-article__media img[alt="Dialogue ' . $label . '"]');
+      $this->assertSession()->elementExists('css', '.ed-article__body figure + h3#agency-feature-image + p');
+      $this->getSession()->visit($this->baseUrl . "/$langcode/blog");
+      $this->assertSession()->elementExists('css', '.view-blog .ed-blog-card__media img[alt="Illustration ' . $label . '"]');
+      $this->assertSession()->elementNotExists('css', '.view-blog img[alt="Dialogue ' . $label . '"]');
     }
 
     $this->getSession()->visit($this->baseUrl . '/fr/node/' . $historical->id());

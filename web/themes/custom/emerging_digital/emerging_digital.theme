@@ -28,6 +28,11 @@ function emerging_digital_preprocess_node(array &$variables): void {
     && $node->hasField('body') && $node->hasField('field_feature_image')
     && !$node->get('field_feature_image')->isEmpty()
     && isset($variables['content']['body'], $variables['content']['field_feature_image'])) {
+    // Existing Chronique image placement is retained unless a localized
+    // secondary image is explicitly supplied through Drupal's image field.
+    $variables['agency_article_has_dialogue_image'] = $node->hasField('field_chronique_dialogue_image')
+      && !$node->get('field_chronique_dialogue_image')->isEmpty()
+      && isset($variables['content']['field_chronique_dialogue_image']);
     $marker = '<h3 id="agency-feature-image">';
     $body = $node->get('body')->first();
     if ($body && $body->format === 'basic_html' && substr_count((string) $body->value, $marker) === 1) {

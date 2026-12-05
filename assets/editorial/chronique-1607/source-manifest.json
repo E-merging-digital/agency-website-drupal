@@ -1,0 +1,67 @@
+{
+    "schema_version": 1,
+    "issue_number": 1607,
+    "origin": "OWNER_PAYLOAD_GITHUB_COMMENT_7429221166",
+    "media": [
+        {
+            "role": "hero",
+            "lang": "fr",
+            "filename": "chronique-1607-hero-fr.webp",
+            "sha256": "021aff56a7e6a966d0de26660563a3dc9b0bd52726110c7fc3f41db14b5a977b",
+            "bytes": 28608,
+            "width": 1600,
+            "height": 900,
+            "alt": "Gros plan sur un smartphone illustrant une conversation fictive entre un chauffagiste et un assistant technique, à côté d’une chaudière sans marque."
+        },
+        {
+            "role": "dialogue",
+            "lang": "fr",
+            "filename": "chronique-1607-dialogue-fr.webp",
+            "sha256": "c3e549c414d687ccc2a06069d40f219eb3ebdfb37292c041d1570d5d648d71cc",
+            "bytes": 131008,
+            "width": 1800,
+            "height": 2600,
+            "alt": "Transcription visuelle des six échanges fictifs entre le chauffagiste et l’assistant du fabricant ; texte intégral également disponible dans l’article."
+        },
+        {
+            "role": "hero",
+            "lang": "nl",
+            "filename": "chronique-1607-hero-nl.webp",
+            "sha256": "07996791b976a1f75ea5dd54d146702c7170937a9166a3963bf1b1113778ff4a",
+            "bytes": 27588,
+            "width": 1600,
+            "height": 900,
+            "alt": "Close-up van een smartphone met een fictief gesprek tussen een verwarmingstechnicus en een technische assistent, naast een merkloze verwarmingsketel."
+        },
+        {
+            "role": "dialogue",
+            "lang": "nl",
+            "filename": "chronique-1607-dialogue-nl.webp",
+            "sha256": "28f726d3ae73be92529a33dc601af11645fd1e97c291e676f789a28e23e465df",
+            "bytes": 147066,
+            "width": 1800,
+            "height": 2600,
+            "alt": "Visuele weergave van de zes fictieve uitwisselingen tussen de verwarmingstechnicus en de assistent van de fabrikant; de volledige tekst staat ook in het artikel."
+        },
+        {
+            "role": "hero",
+            "lang": "en",
+            "filename": "chronique-1607-hero-en.webp",
+            "sha256": "7e201631372ffa6aa85ccacc5331b246ede2795767d4cb42587db4cc971c30f5",
+            "bytes": 26216,
+            "width": 1600,
+            "height": 900,
+            "alt": "Close-up of a smartphone illustrating a fictional conversation between a heating engineer and a technical assistant, beside an unbranded boiler."
+        },
+        {
+            "role": "dialogue",
+            "lang": "en",
+            "filename": "chronique-1607-dialogue-en.webp",
+            "sha256": "b7c31f91d64a8a486f7825e99cc219af5e01e172cc60e4a72aeacae75a9c4b39",
+            "bytes": 130308,
+            "width": 1800,
+            "height": 2600,
+            "alt": "Visual transcript of six fictional exchanges between the heating engineer and the manufacturer assistant; the complete text is also available in the article."
+        }
+    ]
+}

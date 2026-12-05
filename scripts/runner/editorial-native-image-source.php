@@ -139,6 +139,129 @@ try {
       throw new RuntimeException('PREPROD Article NL_CATEGORY drift.');
     }
   }
+  if ($isTrilingual) {
+    $fileStorage = $manager->getStorage('file');
+    $fileSystem = \Drupal::service('file_system');
+    $root = $fileSystem->realpath('public://articles');
+    $capture = static function ($translation) use ($fileStorage, $fileSystem, $root): array {
+      $field = $translation->get('field_feature_image');
+      $item = $field->first();
+      $fid = (int) ($item?->get('target_id')->getValue() ?? 0);
+      $alt = $item?->get('alt')->getValue();
+      if ($field->count() !== 1 || $fid <= 0 || !is_string($alt)
+        || trim($alt) !== $alt || $alt === '' || mb_strlen($alt) > 300
+        || strpbrk($alt, '<>') !== FALSE || preg_match('/[\x00-\x1f\x7f]/u', $alt)) {
+        throw new RuntimeException('Localized source reference or ALT invalid.');
+      }
+      $file = $fileStorage->load($fid);
+      if (!$file instanceof \Drupal\file\FileInterface || $file->isTemporary()
+        || $file->getMimeType() !== 'image/webp') {
+        throw new RuntimeException('Localized source File entity invalid.');
+      }
+      $uri = $file->getFileUri();
+      $filename = $file->getFilename();
+      $real = $fileSystem->realpath($uri);
+      if (!preg_match('#^public://articles/([^/\\\\]{1,128}\.webp)$#iu', $uri, $parts)
+        || $filename !== $parts[1] || !preg_match('/^[^\x00-\x1f\x7f\/\\\\]{1,128}\.webp$/iu', $filename)
+        || !is_string($root) || !is_string($real)
+        || !str_starts_with($real, rtrim($root, '/') . DIRECTORY_SEPARATOR)) {
+        throw new RuntimeException('Localized source File URI invalid.');
+      }
+      $bytes = @file_get_contents($uri, FALSE, NULL, 0, 5000001);
+      if (!is_string($bytes) || strlen($bytes) < 16 || strlen($bytes) > 5000000
+        || (int) $file->getSize() !== strlen($bytes)) {
+        throw new RuntimeException('Localized source WebP size invalid.');
+      }
+      $info = @getimagesizefromstring($bytes);
+      if (!is_array($info) || ($info['mime'] ?? NULL) !== 'image/webp'
+        || $info[0] <= 0 || $info[1] <= 0 || $info[0] > 2400 || $info[1] > 1600) {
+        throw new RuntimeException('Localized source WebP decode invalid.');
+      }
+      $decoded = @imagecreatefromstring($bytes);
+      if (!$decoded instanceof \GdImage) {
+        throw new RuntimeException('Localized source WebP decode invalid.');
+      }
+      unset($decoded);
+      return [[
+        'fid' => $fid, 'file_uuid' => $file->uuid(), 'uri' => $uri,
+        'filename' => $filename, 'asset_sha256' => hash('sha256', $bytes),
+        'mime' => 'image/webp', 'width' => (int) $info[0], 'height' => (int) $info[1],
+        'bytes' => strlen($bytes), 'alt' => $alt,
+      ], $bytes];
+    };
+    $images = [];
+    $assets = [];
+    foreach (['fr', 'en', 'nl'] as $lang) {
+      [$images[$lang], $assets[$lang]] = $capture($node->getTranslation($lang));
+    }
+    $hashes = array_unique(array_column($images, 'asset_sha256'));
+    if ((int) $issueRaw === 1607 && (count($hashes) !== 3 || (int) $node->id() !== 52)) {
+      throw new RuntimeException('Chronique requires its exact node and three distinct images.');
+    }
+    if (count($hashes) > 1) {
+      $readAliases = static function ($article): array {
+        $manager = \Drupal::service('path_alias.manager');
+        $source = '/node/' . $article->id();
+        $manager->cacheClear($source);
+        $aliases = [];
+        foreach (['fr', 'en', 'nl'] as $lang) {
+          $alias = $manager->getAliasByPath($source, $lang);
+          if ($alias === $source || !preg_match('#^/[A-Za-z0-9/_%.~\-]{1,250}$#D', $alias)
+            || str_contains($alias, '//') || preg_match('#/(?:\.|\.\.)(?:/|$)#D', $alias)) {
+            throw new RuntimeException('Localized source alias invalid.');
+          }
+          $aliases[$lang] = $alias;
+        }
+        return $aliases;
+      };
+      $aliases = $readAliases($node);
+      foreach ($images as $lang => $image) {
+        $path = $lang === 'fr' ? $assetFile : substr($assetFile, 0, -5) . '-' . $lang . '.webp';
+        if (!str_ends_with($assetFile, '.webp')
+          || file_put_contents($path, $assets[$lang], LOCK_EX) !== $image['bytes']) {
+          throw new RuntimeException('Could not stage verified private source bytes.');
+        }
+        chmod($path, 0600);
+      }
+      $manager->getStorage('node')->resetCache([(int) $node->id()]);
+      $fileStorage->resetCache(array_column($images, 'fid'));
+      \Drupal::state()->resetCache();
+      $fresh = $manager->getStorage('node')->load((int) $node->id());
+      if (!$fresh instanceof \Drupal\node\NodeInterface || $fresh->uuid() !== $node->uuid()
+        || (int) $fresh->getRevisionId() !== (int) $node->getRevisionId()
+        || \Drupal::state()->get('agency_editorial.issue.' . $issueRaw) !== $mapping
+        || $readAliases($fresh) !== $aliases) {
+        throw new RuntimeException('PREPROD source changed during snapshot.');
+      }
+      foreach ($images as $lang => $image) {
+        if (!$fresh->hasTranslation($lang)) {
+          throw new RuntimeException('PREPROD source changed during snapshot.');
+        }
+        $translation = $fresh->getTranslation($lang);
+        if ($capture($translation)[0] !== $image
+          || $translation->label() !== ($payload[$lang]['title'] ?? NULL)
+          || (string) $translation->get('field_short_description')->value !== ($payload[$lang]['short_description'] ?? NULL)
+          || !$sameBody((string) $translation->get('body')->value, (string) ($payload[$lang]['body_html'] ?? ''))
+          || (int) $translation->get('field_blog_category')->target_id !== (int) ($payload['category']['tid'] ?? 0)) {
+          throw new RuntimeException('PREPROD source changed during snapshot.');
+        }
+      }
+      $manifest = [
+        'schema_version' => 2, 'source' => 'DRUPAL_PREPROD_FILE_API',
+        'issue_number' => (int) $issueRaw, 'candidate_id' => 'agency-article-' . $issueRaw,
+        'candidate_revision' => (int) $revisionRaw, 'payload_sha256' => $payloadSha,
+        'trusted_main' => $mainSha, 'node_id' => (int) $node->id(),
+        'node_uuid' => $node->uuid(), 'node_revision_id' => (int) $node->getRevisionId(),
+        'images' => $images, 'aliases' => $aliases,
+      ];
+      if (file_put_contents($manifestFile, json_encode($manifest, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) . "\n", LOCK_EX) === FALSE) {
+        throw new RuntimeException('Could not save metadata-only manifest.');
+      }
+      chmod($manifestFile, 0600);
+      return;
+    }
+  }
+
   $frImage = $node->get('field_feature_image')->first();
   $enImage = $en->get('field_feature_image')->first();
   $frFid = $frImage?->get('target_id')->getValue();
@@ -247,7 +370,7 @@ try {
     || !$decoded instanceof \GdImage) {
     throw new RuntimeException('PREPROD WebP is not a valid bounded decoded image.');
   }
-  imagedestroy($decoded);
+  unset($decoded);
   $assetSha = hash('sha256', $bytes);
   if (file_put_contents($assetFile, $bytes, LOCK_EX) !== strlen($bytes)) {
     throw new RuntimeException('Could not stage verified private source bytes.');
@@ -337,6 +460,13 @@ catch (\Throwable $exception) {
     'NL File URI must remain in Drupal articles storage.' => 'FILE_URI_NL',
     'NL ALT must be bounded plain text.' => 'ALT_INVALID_NL',
     'PREPROD FR/NL WebP bytes or metadata differ.' => 'IMAGE_BYTES_OR_METADATA_MISMATCH_NL',
+    'Localized source reference or ALT invalid.' => 'ALT_INVALID',
+    'Localized source File entity invalid.' => 'FILE_ENTITY',
+    'Localized source File URI invalid.' => 'FILE_URI',
+    'Localized source alias invalid.' => 'ARTICLE_MAPPING',
+    'Localized source WebP size invalid.',
+    'Localized source WebP decode invalid.' => 'WEBP_DECODE',
+    'Chronique requires its exact node and three distinct images.' => 'ARTICLE_MAPPING',
     default => 'UNKNOWN',
   };
   fwrite(STDERR, "NATIVE_WEBP_SOURCE=FAIL_CLOSED\n");

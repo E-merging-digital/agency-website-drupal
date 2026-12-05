@@ -138,6 +138,121 @@ class NativeImageManifestTest(unittest.TestCase):
     def validate(self):
         return PROMOTION["validate_article"](self.args, self.comments)
 
+    def localized_fixture(self):
+        import subprocess
+        self.payload["schema_version"] = 2
+        self.payload["nl"] = {"title": "NL", "short_description": "Samenvatting", "body_html": "<p>Hallo</p>"}
+        self.payload_sha = NATIVE["digest"](self.payload)
+        self.manifest["payload_sha256"] = self.payload_sha
+        self.manifest["alt"]["nl"] = "Nederlandse afbeelding"
+        self.fixture_approval()  # Start from the unchanged, historical V1 manifest.
+        manifest = {key: value for key, value in self.manifest.items()
+                    if key not in {"fid", "file_uuid", "filename", "asset_sha256", "mime", "width", "height", "bytes", "alt"}}
+        manifest.update(schema_version=2, images={}, aliases={lang: "/blog/test" for lang in ("fr", "en", "nl")})
+        for i, (lang, path) in enumerate(NATIVE["asset_paths"](self.asset).items()):
+            # Real distinct, independently decodable WebP files.
+            data = subprocess.check_output(["php", "-r",
+                f'$i=imagecreatetruecolor(2,2);imagefill($i,0,0,imagecolorallocate($i,{i*100},0,0));imagewebp($i);'])
+            path.write_bytes(data)
+            manifest["images"][lang] = {
+                "fid": 3 + i, "file_uuid": f"abcdefab-1234-4234-8234-abcdefabcde{i}",
+                "uri": f"public://articles/cover-{lang}.webp", "filename": f"cover-{lang}.webp",
+                "asset_sha256": hashlib.sha256(data).hexdigest(),
+                "mime": "image/webp", "width": 2, "height": 2, "bytes": len(data),
+                "alt": self.manifest["alt"][lang],
+            }
+        self.assertEqual(len({entry["asset_sha256"] for entry in manifest["images"].values()}), 3)
+        manifest_sha, profile, profile_sha = NATIVE["validate_source"](
+            manifest, self.asset, ISSUE, 100, self.payload_sha, MAIN)
+        self.registry_path.write_bytes(NATIVE["canonical"]({"schema_version": 1, "profiles": {str(ISSUE): profile}}))
+        self.manifest_path.write_bytes(NATIVE["canonical"](manifest))
+        identity = NATIVE["localized_identity"](manifest)
+        receipt = self.comments[2]
+        heading = "### Agency editorial native image manifest PASS"
+        fields = PROMOTION["backtick_fields"](receipt["body"], heading)
+        primary = manifest["images"]["fr"]
+        updates = {"manifest_sha256": manifest_sha, "profile_sha256": profile_sha,
+                   "asset_sha256": primary["asset_sha256"], "fid": primary["fid"],
+                   "file_uuid": primary["file_uuid"], **identity}
+        fields.update(updates)
+        self.comments[2] = bot(120, heading, fields)
+        owner = self.comments[3]
+        approval, urls = PROMOTION["approval_fields"](owner["body"], ISSUE)
+        approval.update({
+            "IMAGE_PROFILE_SHA256": profile_sha, "IMAGE_ASSET_SHA256": primary["asset_sha256"],
+            "IMAGE_MANIFEST_SHA256": manifest_sha, "PREPROD_IMAGE_FID": primary["fid"],
+            "PREPROD_IMAGE_FILE_UUID": primary["file_uuid"],
+            "IMAGE_MANIFEST_SCHEMA": 2, "IMAGE_ASSET_SET_SHA256": identity["asset_set_sha256"],
+            "ALT_FR_NL_EN": "APPROVED",
+        })
+        approval.pop("ALT_FR_EN")
+        for lang in ("fr", "en", "nl"):
+            for key in ("fid", "file_uuid", "asset_sha256"):
+                approval[f"PREPROD_IMAGE_{key.upper()}_{lang.upper()}"] = identity[f"{key}_{lang}"]
+        urls["NL"] = "https://preprod.emergingdigital.be/nl/blog/test"
+        owner["body"] = owner["body"].splitlines()[0] + "\n\n" + "\n".join(
+            f"{k} = {v}" for k, v in approval.items()) + "\n" + "\n".join(
+            f"- {lang}: {Q}{url}{Q}" for lang, url in urls.items())
+        return manifest, profile
+
+    def test_localized_snapshot_exact_approval_and_transport(self):
+        manifest, profile = self.localized_fixture()
+        self.assertEqual(self.validate()["verdict"], "AUTHORIZED")
+        self.assertEqual(self.validate()["manifest_schema"], 2)
+        self.assertEqual(self.validate()["asset_set_sha256"], NATIVE["localized_identity"](manifest)["asset_set_sha256"])
+        self.assertEqual(set(profile["localized_assets"]), {"fr", "en", "nl"})
+        owner = self.comments[3]
+        original = owner["body"]
+        owner["body"] = "\n".join(line for line in original.splitlines() if not line.startswith("IMAGE_MANIFEST_SCHEMA"))
+        with self.assertRaises(Exception):
+            self.validate()
+        owner["body"] = original.replace(manifest["images"]["nl"]["asset_sha256"], manifest["images"]["en"]["asset_sha256"])
+        with self.assertRaises(Exception):
+            self.validate()
+        owner["body"] = original
+        paths = NATIVE["asset_paths"](self.asset)
+        paths["nl"].write_bytes(paths["en"].read_bytes())
+        with self.assertRaises(Exception):
+            self.validate()
+
+    def test_localized_snapshot_rejects_missing_language_swapped_files_and_drift(self):
+        manifest, _ = self.localized_fixture()
+        for change in ("missing", "hash", "uri", "fid", "uuid", "alt", "revision", "alias"):
+            bad = copy.deepcopy(manifest)
+            if change == "missing":
+                bad["images"].pop("nl")
+            elif change == "hash":
+                bad["images"]["nl"]["asset_sha256"] = "0"*64
+            elif change == "uri":
+                bad["images"]["nl"]["uri"] = "public://other/cover-nl.webp"
+            elif change == "fid":
+                bad["images"]["nl"]["fid"] = bad["images"]["en"]["fid"]
+            elif change == "uuid":
+                bad["images"]["nl"]["file_uuid"] = bad["images"]["en"]["file_uuid"]
+            elif change == "alt":
+                bad["images"]["nl"]["alt"] = "Changed but valid ALT"
+            elif change == "alias":
+                bad["aliases"]["nl"] = "/blog/changed"
+            else:
+                bad["node_revision_id"] += 1
+            self.manifest_path.write_bytes(NATIVE["canonical"](bad))
+            with self.subTest(change=change), self.assertRaises(Exception):
+                self.validate()
+        self.manifest_path.write_bytes(NATIVE["canonical"](manifest))
+        paths = NATIVE["asset_paths"](self.asset)
+        en, nl = paths["en"].read_bytes(), paths["nl"].read_bytes()
+        paths["en"].write_bytes(nl)
+        paths["nl"].write_bytes(en)
+        with self.assertRaises(Exception):
+            self.validate()
+
+    def test_chronique_historical_receipt_is_exact_not_generic(self):
+        sha = "8d8f9d84a2b9ad0f08736c3d304a4f5afd67b922708cb2f427a523a5bd5557c6"
+        self.assertEqual(NATIVE["article_apply_main"](1607, 7429221166, sha, MAIN),
+                         "7467d35993d4b7961b3b83eda480a35c063596b3")
+        self.assertEqual(NATIVE["article_apply_main"](1607, 7429221167, sha, MAIN), MAIN)
+        self.assertEqual(NATIVE["article_apply_main"](1608, 7429221166, sha, MAIN), MAIN)
+
     def test_happy_source_manifest_approval_and_exact_replay(self):
         self.fixture_approval()
         self.assertEqual(self.validate()["verdict"], "AUTHORIZED")

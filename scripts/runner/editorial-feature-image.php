@@ -89,6 +89,12 @@ final class AgencyEditorialFeatureImage {
    *   Structured evidence.
    */
   public function apply(array $profile, int $issueNumber, string $assetPath, bool $governedProdPromotion = FALSE): array {
+    if (isset($profile['localized_assets'])) {
+      if (!$governedProdPromotion || $issueNumber < 1542) {
+        throw new RuntimeException('Localized images require the governed native PROD promotion.');
+      }
+      return $this->applyLocalized($profile, $issueNumber, $assetPath);
+    }
     if ($governedProdPromotion && $issueNumber !== 1404) {
       throw new RuntimeException('Governed WebP creation is restricted to issue #1404 PROD promotion.');
     }
@@ -213,12 +219,147 @@ final class AgencyEditorialFeatureImage {
   }
 
   /**
+   * Validate every localized file before staging any Article mutation.
+   */
+  public function validateLocalizedAssets(array $profile, int $issueNumber, string $assetPath): array {
+    $this->validateProfile($profile, $issueNumber);
+    if (!isset($profile['localized_assets']) || !str_ends_with($assetPath, '.webp')) {
+      throw new InvalidArgumentException('Localized WebP transport is missing.');
+    }
+    $paths = [];
+    foreach ($profile['localized_assets'] as $lang => $asset) {
+      $path = $lang === 'fr' ? $assetPath : substr($assetPath, 0, -5) . '-' . $lang . '.webp';
+      $single = $profile;
+      $single['asset'] = $asset;
+      unset($single['localized_assets']);
+      $this->validateAsset($single, $path);
+      if (filesize($path) !== $asset['max_bytes']) {
+        throw new RuntimeException('Localized image size differs from the exact source.');
+      }
+      $decoded = @imagecreatefromstring((string) file_get_contents($path));
+      if (!$decoded instanceof \GdImage || imagesx($decoded) !== $asset['width']
+        || imagesy($decoded) !== $asset['height']) {
+        throw new RuntimeException('Localized WebP decode differs from the exact source.');
+      }
+      unset($decoded);
+      $paths[$lang] = $path;
+    }
+    return $paths;
+  }
+
+  /**
+   * Only empty or fully exact staged image state is admissible.
+   */
+  private function localizedState(NodeInterface $node, array $profile): string {
+    $empty = 0;
+    $published = [];
+    foreach ($profile['localized_assets'] as $lang => $asset) {
+      $translation = $node->getTranslation($lang);
+      $published[] = $translation->isPublished();
+      $field = $translation->get(self::FIELD_NAME);
+      if (!$field->getFieldDefinition()->isTranslatable()) {
+        throw new RuntimeException('Localized Article image field is not translatable.');
+      }
+      if ($field->isEmpty()) {
+        $empty++;
+        continue;
+      }
+      $item = $field->first();
+      $file = $this->entityTypeManager->getStorage('file')->load((int) $item->get('target_id')->getValue());
+      if ($field->count() !== 1 || !$file instanceof FileInterface || $file->isTemporary()
+        || $file->getFileUri() !== self::DESTINATION_DIRECTORY . '/' . $asset['filename']
+        || $file->getMimeType() !== $asset['mime'] || (int) $file->getSize() !== $asset['max_bytes']
+        || !hash_equals($asset['sha256'], (string) @hash_file('sha256', $file->getFileUri()))
+        || $item->get('alt')->getValue() !== $profile['alt'][$lang]) {
+        throw new RuntimeException('Localized staged image differs from the exact approved language asset.');
+      }
+    }
+    if ($empty !== 0 && $empty !== count($profile['localized_assets'])) {
+      throw new RuntimeException('Partial localized image state is ambiguous.');
+    }
+    if (count(array_unique($published)) !== 1 || ($empty > 0 && in_array(TRUE, $published, TRUE))) {
+      throw new RuntimeException('Localized image mutation requires an unpublished Article.');
+    }
+    return $empty === 0 ? 'IDEMPOTENT' : 'READY';
+  }
+
+  /**
+   * Attach the complete approved language set in one unpublished revision.
+   */
+  private function applyLocalized(array $profile, int $issueNumber, string $assetPath): array {
+    $paths = $this->validateLocalizedAssets($profile, $issueNumber, $assetPath);
+    $node = $this->loadMappedNode($profile, $issueNumber);
+    if ($this->localizedState($node, $profile) === 'IDEMPOTENT') {
+      return ['status' => 'PASS', 'verdict' => 'IDEMPOTENT'];
+    }
+    $oldRevisionId = (int) $node->getRevisionId();
+    $this->accountSwitcher->switchTo($this->loadAuthor());
+    try {
+      foreach ($paths as $lang => $path) {
+        $single = $profile;
+        $single['asset'] = $profile['localized_assets'][$lang];
+        unset($single['localized_assets']);
+        $file = $this->materializeFile($single, $path);
+        $node->getTranslation($lang)->set(self::FIELD_NAME, [[
+          'target_id' => (int) $file->id(), 'alt' => $profile['alt'][$lang],
+        ]]);
+      }
+      $node->setNewRevision(TRUE);
+      $node->setRevisionUserId(self::AUTHOR_UID);
+      $node->setRevisionLogMessage(sprintf('Agency localized feature images issue #%d', $issueNumber));
+      if ($node->validate()->count() > 0) {
+        throw new RuntimeException('Localized image Article validation failed.');
+      }
+      $node->save();
+      $this->entityTypeManager->getStorage('node')->resetCache([(int) $node->id()]);
+      $reloaded = $this->loadMappedNode($profile, $issueNumber);
+      if ((int) $reloaded->getRevisionId() <= $oldRevisionId
+        || $this->localizedState($reloaded, $profile) !== 'IDEMPOTENT') {
+        throw new RuntimeException('Localized images did not converge to the approved revision.');
+      }
+      return ['status' => 'PASS', 'verdict' => 'APPLIED'];
+    }
+    finally {
+      $this->accountSwitcher->switchBack();
+    }
+  }
+
+  /**
    * Validates the repository-owned closed profile.
    *
    * @return array<string, mixed>
    *   The validated profile.
    */
   public function validateProfile(array $profile, int $issueNumber): array {
+    if (array_key_exists('localized_assets', $profile)) {
+      $assets = $profile['localized_assets'];
+      if ($issueNumber < 1542 || !is_array($assets) || !is_array($profile['alt'] ?? NULL)) {
+        throw new InvalidArgumentException('Localized image profile requires native Article translations.');
+      }
+      $this->assertExactKeys($assets, ['fr', 'en', 'nl'], 'localized_assets');
+      $this->assertExactKeys($profile['alt'], ['fr', 'en', 'nl'], 'alt');
+      if ($assets['fr'] !== ($profile['asset'] ?? NULL)) {
+        throw new InvalidArgumentException('Localized FR asset must match the primary transport.');
+      }
+      $single = $profile;
+      unset($single['localized_assets']);
+      foreach ($assets as $lang => $asset) {
+        $basePath = 'assets/editorial/native-preprod-' . $issueNumber;
+        $expectedPath = $basePath . ($lang === 'fr' ? '' : '-' . $lang) . '.webp';
+        if (!is_array($asset) || ($asset['path'] ?? NULL) !== $expectedPath) {
+          throw new InvalidArgumentException('Localized asset path does not match its language.');
+        }
+        // Reuse the original closed native WebP validator for each asset.
+        $single['asset'] = $asset;
+        $single['asset']['path'] = $basePath . '.webp';
+        $this->validateProfile($single, $issueNumber);
+      }
+      $hashes = array_unique(array_column($assets, 'sha256'));
+      if (count($hashes) < 2 || ($issueNumber === 1607 && count($hashes) !== 3)) {
+        throw new InvalidArgumentException('Localized asset hashes are not distinct as required.');
+      }
+      return $profile;
+    }
     $this->assertExactKeys(
       $profile,
       ['issue_number', 'bundle', 'article_payload_sha256', 'field_name', 'asset', 'alt'],

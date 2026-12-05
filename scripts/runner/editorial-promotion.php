@@ -212,6 +212,32 @@ final class AgencyEditorialPromotion {
     if ($languages !== $expected) {
       throw new RuntimeException('Article promotion image language contract is invalid.');
     }
+    if (isset($profile['localized_assets'])) {
+      $assets = $profile['localized_assets'];
+      $assetLanguages = array_keys($assets);
+      sort($assetLanguages);
+      if ($assetLanguages !== $expected || $expected !== ['en', 'fr', 'nl']) {
+        throw new RuntimeException('Localized promotion image languages mismatch.');
+      }
+      foreach ($languages as $langcode) {
+        if (!$node->hasTranslation($langcode)) {
+          throw new RuntimeException('Localized promotion translation missing.');
+        }
+        $field = $node->getTranslation($langcode)->get(self::IMAGE_FIELD);
+        $item = $field->first();
+        $fid = (int) ($item?->get('target_id')->getValue() ?? 0);
+        $file = $fid > 0 ? $this->entityTypeManager->getStorage('file')->load($fid) : NULL;
+        $asset = $assets[$langcode];
+        if ($field->count() !== 1 || !$file instanceof FileInterface || $file->isTemporary()
+          || $file->getFileUri() !== 'public://articles/' . $asset['filename']
+          || $file->getMimeType() !== $asset['mime'] || (int) $file->getSize() !== $asset['max_bytes']
+          || !hash_equals($asset['sha256'], (string) @hash_file('sha256', $file->getFileUri()))
+          || $item->get('alt')->getValue() !== $alt[$langcode]) {
+          throw new RuntimeException('Localized promotion image drifted from the approved language asset.');
+        }
+      }
+      return;
+    }
     $frFid = NULL;
     foreach ($languages as $langcode) {
       if (!$node->hasTranslation($langcode)) {

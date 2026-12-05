@@ -26,7 +26,7 @@
       </div>
     {% endif %}
 
-    {% if node.field_feature_image.0 and agency_article_body_before is not defined %}
+    {% if node.field_feature_image.0 and (agency_article_body_before is not defined or agency_article_has_dialogue_image|default(false)) %}
       <figure class="ed-article__media">
         {{ content.field_feature_image }}
       </figure>
@@ -37,7 +37,7 @@
         {% if agency_article_body_before is defined %}
           {{ agency_article_body_before }}
           <figure class="ed-article__media">
-            {{ content.field_feature_image }}
+            {{ agency_article_has_dialogue_image|default(false) ? content.field_chronique_dialogue_image : content.field_feature_image }}
             <figcaption>{{ agency_article_caption }}</figcaption>
           </figure>
           {{ agency_article_body_after }}

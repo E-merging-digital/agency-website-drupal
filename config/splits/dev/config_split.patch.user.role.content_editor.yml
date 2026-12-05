@@ -1,0 +1,36 @@
+adding:
+  dependencies:
+    config:
+      - filter.format.basic_html
+      - filter.format.canvas_html_block
+      - filter.format.canvas_html_inline
+      - filter.format.full_html
+      - filter.format.restricted_html
+      - media.type.audio
+      - media.type.document
+      - media.type.image
+      - media.type.remote_video
+      - media.type.video
+    module:
+      - filter
+      - media
+  permissions:
+    - 'access media overview'
+    - 'create audio media'
+    - 'create document media'
+    - 'create image media'
+    - 'create media'
+    - 'create remote_video media'
+    - 'create video media'
+    - 'edit any article content'
+    - 'edit any page content'
+    - 'revert article revisions'
+    - 'revert page revisions'
+    - 'use text format basic_html'
+    - 'use text format canvas_html_block'
+    - 'use text format canvas_html_inline'
+    - 'use text format full_html'
+    - 'use text format restricted_html'
+    - 'view article revisions'
+    - 'view page revisions'
+removing: {  }

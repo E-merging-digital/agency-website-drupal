@@ -123,3 +123,11 @@ if (!$is_ddev && $smtp_host) {
 if (file_exists(__DIR__ . '/settings.local.php')) {
   require __DIR__ . '/settings.local.php';
 }
+
+// DEV editorial permissions are opt-in, local DDEV only, and never stack
+// with deployment environment splits. A local settings file cannot activate
+// this split outside DDEV.
+$config['config_split.config_split.dev']['status'] = $is_ddev
+  && !empty($config['config_split.config_split.dev']['status'])
+  && empty($config['config_split.config_split.preproduction']['status'])
+  && empty($config['config_split.config_split.production']['status']);

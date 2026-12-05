@@ -17,5 +17,6 @@ $config['system.performance']['js']['preprocess'] = FALSE;
 
 $settings['skip_permissions_hardening'] = TRUE;
 
-// Activate the development split only on local environments.
-$config['config_split.config_split.dev']['status'] = TRUE;
+// Opt in to the local DDEV editorial split. The base settings guard also
+// keeps it disabled outside DDEV and when a deployment split is active.
+$config['config_split.config_split.dev']['status'] = getenv('IS_DDEV_PROJECT') === 'true';

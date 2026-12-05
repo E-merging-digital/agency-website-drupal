@@ -1,0 +1,17 @@
+uuid: 2bd2f897-2d12-4c80-a5d5-a06013a3db89
+langcode: fr
+status: false
+dependencies: {  }
+id: dev
+label: Development
+description: 'Opt-in local DDEV editorial role configuration; never PREPROD or PROD.'
+weight: 0
+stackable: false
+no_patching: false
+storage: folder
+folder: ../config/splits/dev
+module: {  }
+theme: {  }
+complete_list: {  }
+partial_list:
+  - user.role.content_editor

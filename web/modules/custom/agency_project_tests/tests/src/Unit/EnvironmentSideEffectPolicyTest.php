@@ -46,6 +46,30 @@ final class EnvironmentSideEffectPolicyTest extends TestCase {
       $root . '/config/sync/config_split.config_split.production.yml',
     ));
     self::assertContains('linkchecker.settings', $prodSplit['complete_list']);
+
+    $devSplit = Yaml::decode((string) file_get_contents(
+      $root . '/config/sync/config_split.config_split.dev.yml',
+    ));
+    self::assertFalse($devSplit['status']);
+    self::assertSame(['user.role.content_editor'], $devSplit['partial_list']);
+    self::assertEmpty($devSplit['complete_list']);
+    self::assertSame('folder', $devSplit['storage']);
+    self::assertSame('../config/splits/dev', $devSplit['folder']);
+
+    $role = Yaml::decode((string) file_get_contents(
+      $root . '/config/sync/user.role.content_editor.yml',
+    ));
+    $rolePatch = Yaml::decode((string) file_get_contents(
+      $root . '/config/splits/dev/config_split.patch.user.role.content_editor.yml',
+    ));
+    self::assertFalse($role['is_admin']);
+    self::assertNotContains('edit any page content', $role['permissions']);
+    self::assertNotContains('edit any article content', $role['permissions']);
+    self::assertContains('edit any page content', $rolePatch['adding']['permissions']);
+    self::assertContains('edit any article content', $rolePatch['adding']['permissions']);
+    self::assertContains('use text format basic_html', $rolePatch['adding']['permissions']);
+    self::assertSame(['dependencies', 'permissions'], array_keys($rolePatch['adding']));
+    self::assertEmpty($rolePatch['removing']);
   }
 
   /**
@@ -77,6 +101,17 @@ final class EnvironmentSideEffectPolicyTest extends TestCase {
     );
 
     self::assertStringContainsString('AGENCY_AI_EGRESS_ENABLED', $settings);
+
+    self::assertStringContainsString(
+      "\$config['config_split.config_split.dev']['status'] = \$is_ddev",
+      $settings,
+    );
+    foreach (['dev', 'preproduction', 'production'] as $split) {
+      self::assertStringContainsString(
+        "empty(\$config['config_split.config_split.$split']['status'])",
+        $settings,
+      );
+    }
     self::assertStringContainsString('agency_external_ai_egress_enabled', $aiClient);
     self::assertStringContainsString("agency_external_ai_egress_enabled'] = FALSE", $preprodSettings);
     self::assertStringContainsString('normal_openai_egress=ZERO_BY_POLICY', $runtime);

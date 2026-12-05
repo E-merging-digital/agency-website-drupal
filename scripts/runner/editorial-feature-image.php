@@ -241,7 +241,7 @@ final class AgencyEditorialFeatureImage {
         || imagesy($decoded) !== $asset['height']) {
         throw new RuntimeException('Localized WebP decode differs from the exact source.');
       }
-      imagedestroy($decoded);
+      unset($decoded);
       $paths[$lang] = $path;
     }
     return $paths;

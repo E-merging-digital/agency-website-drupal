@@ -181,7 +181,7 @@ try {
       if (!$decoded instanceof \GdImage) {
         throw new RuntimeException('Localized source WebP decode invalid.');
       }
-      imagedestroy($decoded);
+      unset($decoded);
       return [[
         'fid' => $fid, 'file_uuid' => $file->uuid(), 'uri' => $uri,
         'filename' => $filename, 'asset_sha256' => hash('sha256', $bytes),
@@ -370,7 +370,7 @@ try {
     || !$decoded instanceof \GdImage) {
     throw new RuntimeException('PREPROD WebP is not a valid bounded decoded image.');
   }
-  imagedestroy($decoded);
+  unset($decoded);
   $assetSha = hash('sha256', $bytes);
   if (file_put_contents($assetFile, $bytes, LOCK_EX) !== strlen($bytes)) {
     throw new RuntimeException('Could not stage verified private source bytes.');

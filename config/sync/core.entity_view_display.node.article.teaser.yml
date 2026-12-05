@@ -52,6 +52,7 @@ content:
     weight: 100
     region: content
 hidden:
+  field_chronique_dialogue_image: true
   ai_automator_status: true
   body: true
   field_sector: true

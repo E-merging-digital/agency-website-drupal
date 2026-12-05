@@ -31,8 +31,8 @@ function emerging_digital_preprocess_node(array &$variables): void {
     $marker = '<h2 id="agency-feature-image">';
     $body = $node->get('body')->first();
     if ($body && $body->format === 'basic_html' && substr_count((string) $body->value, $marker) === 1) {
-      // Render through Drupal first, in the current render context: text filters,
-      // cache metadata and attachments are preserved. Never render raw body HTML.
+      // Render through Drupal in the current render context to preserve text
+      // filters, cache metadata and attachments. Never render raw body HTML.
       $rendered = (string) \Drupal::service('renderer')->render($variables['content']['body']);
       $variables['agency_article_rendered_body'] = Markup::create($rendered);
       if (substr_count($rendered, $marker) === 1) {

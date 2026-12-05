@@ -171,7 +171,10 @@ final class BlogViewTest extends BrowserTestBase {
       'langcode' => 'fr',
       'title' => 'Chronique FR',
       'status' => 1,
-      'body' => ['value' => '<p>Intro FR</p><h2 id="agency-feature-image">Transcript FR</h2><p>Dialogue FR</p>', 'format' => 'basic_html'],
+      'body' => [
+        'value' => '<p>Intro FR</p><h2 id="agency-feature-image">Transcript FR</h2><p>Dialogue FR</p>',
+        'format' => 'basic_html',
+      ],
       'field_feature_image' => $image,
     ]);
     foreach (['nl', 'en'] as $langcode) {
@@ -179,7 +182,10 @@ final class BlogViewTest extends BrowserTestBase {
       $node->addTranslation($langcode, [
         'title' => "Chronique $label",
         'status' => 1,
-        'body' => ['value' => "<p>Intro $label</p><h2 id=\"agency-feature-image\">Transcript $label</h2><p>Dialogue $label</p>", 'format' => 'basic_html'],
+        'body' => [
+          'value' => "<p>Intro $label</p><h2 id=\"agency-feature-image\">Transcript $label</h2><p>Dialogue $label</p>",
+          'format' => 'basic_html',
+        ],
         'field_feature_image' => ['target_id' => $file->id(), 'alt' => "Illustration $label"],
       ]);
     }

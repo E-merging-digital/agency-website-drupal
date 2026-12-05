@@ -593,6 +593,7 @@ final class AgencyEditorialPublication {
     }
 
     $document = Html::load($value);
+    $inlineImagePlacements = 0;
     foreach ($document->getElementsByTagName('*') as $element) {
       $tag = strtolower($element->tagName);
       if (in_array($tag, ['html', 'body'], TRUE)) {
@@ -603,6 +604,16 @@ final class AgencyEditorialPublication {
       }
 
       $allowedAttributes = $tag === 'a' ? ['href'] : [];
+      // #1607: a single native heading anchor places the existing feature image.
+      // No image URL, file reference or new HTML tag is admitted.
+      if ($issueNumber === 1607 && $tag === 'h2' && $element->getAttribute('id') === 'agency-feature-image') {
+        if ($element->parentNode?->nodeName !== 'body' || !$element->previousElementSibling
+          || trim($element->textContent) === '') {
+          throw new InvalidArgumentException("$label requires a top-level image heading after introductory content.");
+        }
+        $allowedAttributes = ['id'];
+        $inlineImagePlacements++;
+      }
       foreach (iterator_to_array($element->attributes ?? []) as $attribute) {
         if (!in_array(strtolower($attribute->name), $allowedAttributes, TRUE)) {
           throw new InvalidArgumentException(
@@ -637,6 +648,10 @@ final class AgencyEditorialPublication {
           );
         }
       }
+    }
+    if ($issueNumber === 1607 && ($inlineImagePlacements !== 1
+      || substr_count($value, '<h2 id="agency-feature-image">') !== 1)) {
+      throw new InvalidArgumentException("$label requires exactly one canonical feature-image heading.");
     }
   }
 

@@ -478,6 +478,50 @@ final class GovernedEditorialPublicationKernelTest extends KernelTestBase {
   }
 
   /**
+   * The Chronique opts into one native heading anchor in all three bodies.
+   */
+  public function testIssue1607RequiresBoundedInlineImagePlacement(): void {
+    $payload = $this->validPayload();
+    $payload['schema_version'] = 2;
+    $payload['issue_number'] = 1607;
+    $payload['nl'] = $payload['en'];
+    foreach (['fr', 'nl', 'en'] as $langcode) {
+      $payload[$langcode]['body_html'] = '<p>Intro</p><h2 id="agency-feature-image">Transcript</h2><p>Dialogue</p>';
+    }
+    $this->publisher->validatePayload($payload, 1607);
+
+    $cases = [
+      '<p>No placement</p>',
+      '<h2 id="agency-feature-image">Transcript</h2><p>Dialogue</p>',
+      '<p>Intro</p><blockquote><h2 id="agency-feature-image">Transcript</h2></blockquote>',
+      '<p>Intro</p><h2 id="agency-feature-image">One</h2><h2 id="agency-feature-image">Two</h2>',
+      '<p>Intro</p><h2 id="agency-feature-image" onclick="alert(1)">Transcript</h2>',
+      '<p>Intro</p><h2 id="another-anchor">Transcript</h2>',
+      '<p>Intro</p><h2 id="agency-feature-image">Transcript</h2><img src="https://example.invalid/image.png" alt="Unapproved">',
+      '<p>Intro</p><h2 id="agency-feature-image">Transcript</h2><img data-entity-type="file" data-entity-uuid="123">',
+      '<p>Intro</p><h2 id="agency-feature-image">Transcript</h2><a href="https://example.invalid">Unapproved</a>',
+    ];
+    foreach (['fr', 'nl', 'en'] as $langcode) {
+      foreach ($cases as $body) {
+        $invalid = $payload;
+        $invalid[$langcode]['body_html'] = $body;
+        try {
+          $this->publisher->validatePayload($invalid, 1607);
+          self::fail("Invalid placement accepted for $langcode: $body");
+        }
+        catch (\InvalidArgumentException $exception) {
+          self::assertStringContainsString("$langcode.body_html", $exception->getMessage());
+        }
+      }
+    }
+
+    $payload['issue_number'] = 1608;
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('forbidden attribute id');
+    $this->publisher->validatePayload($payload, 1608);
+  }
+
+  /**
    * Creates the exact fields the trusted helper may mutate.
    */
   private function createArticleFields(): void {

@@ -26,6 +26,20 @@ FR/EN partielle pour un candidat V2.
 (#1594), les neuf traductions approuvées de #1417 ou l'article historique nid40
 soumis à HOLD. Leurs identités et autorisations restent distinctes.
 
+### Placement de l'image dans le récit (#1607)
+
+Pour le seul pilote #1607, chaque corps FR/NL/EN doit contenir exactement
+un titre de section de premier niveau du corps, après l'introduction,
+avec l'ouverture canonique `<h2 id="agency-feature-image">`. Le thème place
+le rendu Drupal du champ `field_feature_image` juste avant ce titre (par
+exemple celui de la transcription accessible). Il conserve le champ dans
+le listing et ne le duplique pas en détail. Si le média est absent, le corps
+reste lisible. Les autres Articles sans cette convention restent inchangés.
+Le marqueur appartient au HTML du payload haché ; aucune URL d'image,
+référence File, autre attribut ou nouveau tag n'est admis. Le fichier et les
+ALT restent gouvernés par le manifeste natif existant. Les schémas V1/V2
+et les contrôles de provenance/promotion ne changent pas.
+
 ## Scope
 
 V1 is deliberately Article-only:

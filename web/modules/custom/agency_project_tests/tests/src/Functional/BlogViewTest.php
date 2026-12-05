@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\agency_project_tests\Functional;
 
-use Drupal\block\Entity\Block;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\Core\File\FileExists;
 use Drupal\field\Entity\FieldConfig;
@@ -109,13 +108,6 @@ final class BlogViewTest extends BrowserTestBase {
       'type' => 'article',
       'name' => 'Article',
       'new_revision' => TRUE,
-    ])->save();
-    Block::create([
-      'id' => 'chronique_test_content',
-      'theme' => 'emerging_digital',
-      'region' => 'content',
-      'plugin' => 'system_main_block',
-      'settings' => ['label_display' => FALSE],
     ])->save();
 
     foreach (['fr', 'nl', 'en'] as $langcode) {

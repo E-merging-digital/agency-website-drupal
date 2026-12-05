@@ -368,8 +368,6 @@ The owner personally reviews actual protected PREPROD FR/EN detail/listing
 and mobile views. The final approval is a **new direct, unedited**
 GitHub OWNER/User/non-App issue comment headed:
 
-```text
-
 ### Trilingual localized WebP manifest v2 (#1607)
 
 The same native PREPROD inspect and governed publication workflows accept a
@@ -421,6 +419,7 @@ other candidates or a shared-image manifest. No PROD authority is created by
 this source change.
 
 
+```text
 ## PROJECT LEAD — HUMAN APPROVAL / exact #<issue> candidate approved for PROD promotion
 CANDIDATE_ID = agency-article-<issue>
 CANDIDATE_REVISION = <exact owner payload comment ID>

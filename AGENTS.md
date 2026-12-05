@@ -15,132 +15,95 @@ E-merging Digital. Elle doit rester courte, pratique et alignee avec le code.
 
 ## 2. Architecture projet
 
-- Code custom uniquement dans `web/modules/custom`, `web/themes/custom` et
-  `web/profiles/custom`.
-- Configuration Drupal versionnee dans `config/sync`.
-- Catalogue Content Sync dans
-  `web/modules/custom/emerging_digital_content/content_sync`.
-- Documentation projet dans `docs/`.
+- Code custom dans `web/modules/custom`, `web/themes/custom` et `web/profiles/custom`.
+- Configuration Drupal versionnée dans `config/sync`.
+- Catalogue Content Sync dans `web/modules/custom/emerging_digital_content/content_sync`.
+- Documentation dans `docs/`.
 - Scripts d'exploitation dans `scripts/`.
 
-## 2.0 Doctrine USE EXISTING FIRST
+## 2.0 Principes de développement
 
-- Lire **obligatoirement** `docs/decisions/ADR-003-use-existing-first.md` avant
-  toute nouvelle capacite custom substantielle, nouvelle abstraction, nouveau
-  moteur, nouvel orchestrateur ou nouveau mecanisme d'exploitation.
-- Invariant : **USE EXISTING FIRST**. Avant de concevoir du custom Agency,
-  evaluer dans cet ordre :
-  1. Drupal Core ;
-  2. Drush et les APIs Drupal officielles ;
-  3. DDEV et ses primitives officielles lorsque le besoin concerne les
-     environnements locaux/developpement ;
-  4. les modules contrib stables, maintenus et couverts par la Drupal Security
-     Team lorsque pertinent ;
-  5. les outils systeme standards deja adaptes au probleme (Git, Composer,
-     MariaDB, rsync/SSH, systemd, etc.) ;
-  6. les primitives Agency deja presentes ;
-  7. seulement ensuite `EXTEND EXISTING`, puis `BUILD IN AGENCY` si un gap reel
-     reste demontre.
-- `USE DRUPAL` signifie **core + contrib + APIs/Drush adaptes au besoin**. Une
-  absence de familiarite avec un outil existant ou l'absence de recherche n'est
-  jamais un gap Drupal.
-- `USE EXISTING FIRST` ne signifie pas ajouter une dependance a chaque besoin :
-  une primitive systeme simple et eprouvee peut etre preferable a un module
-  contrib supplementaire.
-- Avant d'admettre une nouvelle dependance substantielle, appliquer le gate
-  `DEPENDENCY_ADMISSION` defini dans
-  `docs/decisions/ADR-003-use-existing-first.md`.
-- Toute issue/PR introduisant une surface custom substantielle doit rendre
-  explicite son `EXISTING_CAPABILITY_AUDIT` : Drupal core, Drush/API, DDEV,
-  contrib stable/security-covered, outils systeme et primitives Agency deja
-  presentes ; puis conclure `USE EXISTING`, `EXTEND EXISTING` ou `BUILD CUSTOM`.
-- `BUILD CUSTOM` exige un `CUSTOM_GAP` precis, documente et demontre. Une
-  preference personnelle, une implementation custom deja commencee ou un CI
-  vert ne constituent pas un `CUSTOM_GAP`.
-- Invariant de revue : **CI GREEN != ARCHITECTURE APPROVED**.
-- Invariant de cout irrecuperable : **CUSTOM ALREADY WRITTEN != MUST KEEP**.
-  Supprimer ou simplifier du code non merge lorsque l'existant couvre mieux le
-  besoin.
-- Budget de simplicite : une nouvelle couche n'est admissible que si elle
-  apporte une garantie/capacite necessaire non couverte par l'existant et si son
-  benefice justifie sa complexite operationnelle durable.
-- Preferer configuration a framework, composition a reimplementation,
-  delegation a duplication, API Drupal a SQL custom, Drush/DDEV a orchestrateur
-  maison, et un fail-closed simple a une recovery sophistiquee inutile.
-- Un downtime PREPROD borne est acceptable lorsque le besoin metier le permet et
-  qu'il supprime une complexite transactionnelle disproportionnee sans reduire
-  privacy, backup, rollback ou isolation.
-- Pour le page building et l'IA de composition, evaluer et utiliser en priorite
-  Drupal Canvas, Drupal AI, Canvas AI, AI Agents et les autres primitives
-  upstream adaptees avant toute orchestration ou moteur Agency concurrent.
-- Cette doctrine s'applique a **tous** les domaines du projet : contenu,
-  deploiement, PREPROD/PROD, donnees, DDEV, IA, frontend et exploitation.
+**VALUE FIRST — DELIVERY FIRST — USE EXISTING FIRST — MINIMUM NECESSARY.**
 
-### Règle propriétaire : Drupal natif, sans sur-ingénierie
+L'objectif prioritaire est de livrer des fonctionnalités utilisables, par le chemin le plus court, avec le minimum de code, de coordination et d'interventions humaines.
 
-- Pour toute capacité standard de Drupal, notamment **l'ajout d'une langue**,
-  utiliser **d'abord et par défaut les interfaces d'administration Drupal**
-  et les modules natifs existants (Language, Locale, Content Translation,
-  Configuration Translation, menus et alias). C'est le chemin d'exécution normal,
-  pas une étape d'audit avant de développer du code.
-- **Ne pas ajouter** de middleware, hook, contrôleur, route, script, service,
-  orchestrateur, test, contrôle ou procédure spécifique pour reproduire une
-  fonctionnalité que Drupal fournit déjà. Aucun développement ou contrôle
-  supplémentaire « par précaution » sans demande **explicite du propriétaire**,
-  et sans lacune précise démontrée dans l'existant.
-- Lorsqu'une surcouche personnalisée fait obstacle à Drupal, la **simplifier ou
-  la retirer** plutôt que d'en ajouter une seconde. Corriger d'abord le défaut
-  réel, dans le plus petit périmètre, sans élargir le chantier.
-- Cette règle ne supprime ni les permissions Drupal, ni les protections de
-  publication des brouillons, ni les CI, HOLD ou approbations réellement
-  obligatoires. Aucune exception implicite à la sécurité.
+### Réutilisation de l'existant
 
-## 2.0.1 Doctrine DOD-first / Minimum Necessary
+Privilégier, selon le besoin :
 
-Cette doctrine s'applique a **chaque unite de travail Agency et a chaque domaine
-projet**, sans exception de produit, contenu, frontend, Drupal, IA,
-PREPROD/PROD, CI, tests, securite, operations, maintenance, recherche ou
-gouvernance.
+1. Drupal Core et ses interfaces natives.
+2. Drush et les API officielles Drupal.
+3. DDEV et les outils de développement existants.
+4. Les modules contrib stables et maintenus.
+5. Les outils système et mécanismes Agency existants.
 
-```text
-DOD_FIRST = REQUIRED
-MINIMUM_NECESSARY = REQUIRED
-USE_EXISTING_FIRST = REQUIRED
-NO_GATE_INFLATION = REQUIRED
-NO_TEST_INFLATION = REQUIRED
-NO_PROOF_FOR_PROOF_SAKE = REQUIRED
-NO_CORRECTION_LOOP = REQUIRED
-NO_PREEMPTIVE_HARDENING = REQUIRED
-NO_INFRASTRUCTURE_SIDE_QUEST = REQUIRED
-WHEN_DOD_IS_PROVEN = STOP
-```
+Ne développer une nouvelle capacité spécifique que lorsqu'une limitation réelle de l'existant est démontrée.
 
-Avant toute action supplementaire, demander :
+Consulter `docs/decisions/ADR-003-use-existing-first.md` pour les nouvelles architectures, dépendances substantielles et capacités custom. Appliquer les contrôles d'admission existants lorsqu'ils sont effectivement pertinents.
 
-> Est-ce necessaire pour atteindre ou prouver la Definition of Done de l'unite
-> de travail actuelle ?
+Une fonctionnalité standard Drupal ne nécessite pas d'audit architectural préalable.
 
-- Si **oui**, faire uniquement le minimum necessaire.
-- Si **non**, ne pas l'ajouter a l'unite de travail courante.
-- Un defaut materiel hors scope est signale au Project Lead plutot qu'absorbe
-  silencieusement ; il releve d'un scope separe si necessaire.
-- Ajouter des tests uniquement lorsque cela est necessaire pour prouver un
-  comportement modifie ou un gate deja applicable.
-- Ajouter un nouveau gate uniquement si un risque materiel non couvert est
-  demontre.
-- Ne pas durcir preventivement, accumuler des preuves pour elles-memes ni lancer
-  une side quest d'infrastructure simplement parce qu'une amelioration est
-  possible.
-- Une fois le defaut prouve corrige, ne pas relancer une boucle de correction si
-  le DOD est atteint.
-- Retirer les diagnostics temporaires lorsqu'ils ne sont plus necessaires.
-- Une fois le DOD prouve, **STOP** et retourner au Project Lead.
+### Autonomie de développement
 
-```text
-CI_GREEN_AND_DOD_PROVEN = STOP
-CI_RED = ISOLATE_AND_FIX_ONLY_FIRST_MATERIAL_DOD_BLOCKER
-POSSIBLE_IMPROVEMENT_NOT_REQUIRED_BY_DOD = OUT_OF_SCOPE
-```
+Dans un environnement DEV autorisé, l'agent choisit librement, parmi les méthodes et capacités autorisées, les moyens techniques nécessaires pour atteindre le résultat demandé.
+
+L'autorisation d'une mission couvre ses opérations ordinaires, prévisibles et réversibles, dans le périmètre établi. Elle ne nécessite pas une approbation supplémentaire pour chaque commande, choix d'implémentation ou étape intermédiaire.
+
+Cela concerne notamment :
+
+- La création et la modification des contenus Drupal.
+- La gestion des pages, Paragraphs, médias, menus et traductions.
+- Le développement et la correction du code.
+- La configuration native Drupal.
+- Les opérations ordinaires Composer, Drush, DDEV et Git.
+- Les tests et vérifications nécessaires au résultat.
+
+Réutiliser les méthodes éprouvées, les identités légitimement autorisées et les capacités existantes.
+
+Ne pas demander au propriétaire d'effectuer manuellement une opération lorsqu'une capacité automatisée autorisée permet de la réaliser.
+
+### Interdiction de la sur-ingénierie
+
+Ne pas introduire de nouveau module, script, service, workflow, abstraction, procédure ou contrôle lorsque l'existant couvre le besoin.
+
+Ne pas transformer une difficulté technique ordinaire en chantier d'architecture, d'infrastructure ou de gouvernance.
+
+Les agents ne peuvent pas imposer de nouvelles contraintes organisationnelles facultatives sans approbation explicite du propriétaire.
+
+Lorsqu'une procédure interne non obligatoire fait obstacle à une opération standard, privilégier sa simplification plutôt que l'ajout d'une nouvelle procédure.
+
+Les recommandations, hypothèses et propositions d'un agent ne constituent pas automatiquement des règles contraignantes du projet.
+
+### Séparation des environnements
+
+- **DEV :** développement, modifications et tests dans le périmètre autorisé.
+- **PREPROD :** validation fonctionnelle et préparation de la publication.
+- **PROD :** publication selon les mécanismes et approbations applicables.
+
+Ne pas étendre automatiquement aux opérations ordinaires DEV les procédures propres à PREPROD ou PROD.
+
+Les permissions techniques, les contrôles de sécurité applicables, les HOLD actifs, les protections GitHub, la confidentialité et les approbations obligatoires restent respectés.
+
+Un refus de sécurité ne doit pas être contourné. Sa portée doit être identifiée précisément, sans transformer une restriction particulière en interdiction générale d'opérations indépendantes et légitimes.
+
+## 2.0.1 Livraison jusqu'au DoD
+
+Toute mission doit être menée jusqu'au résultat fonctionnel autorisé, par le chemin le plus court.
+
+- Exécuter directement toutes les étapes ordinaires nécessaires.
+- Réutiliser les preuves et validations toujours valides.
+- Ne pas multiplier les tickets, rapports, décisions, phases ou transmissions entre agents.
+- Ne pas ajouter de tests ou contrôles facultatifs sans nécessité démontrée.
+- Corriger uniquement les défauts matériels empêchant d'atteindre le résultat.
+- Ne pas interrompre une mission pour obtenir une validation facultative.
+- Solliciter le propriétaire uniquement lorsqu'une décision, une intervention humaine ou une autorisation réellement nécessaire manque.
+- En cas de blocage, identifier sa cause réelle et rechercher la solution légitime la plus simple, sans répéter les mêmes diagnostics.
+- Respecter les contrôles obligatoires et les limites d'accès.
+- Lorsque le DoD est atteint, terminer la mission.
+
+La réussite se mesure principalement par la fonctionnalité effectivement livrée, sa qualité, le temps nécessaire et le nombre d'interventions humaines.
+
+Un rapport, une nouvelle autorisation ou une étape de coordination ne constitue pas, à lui seul, une livraison fonctionnelle.
 
 ## 2.0.2 Doctrine Clarify Before Specify
 

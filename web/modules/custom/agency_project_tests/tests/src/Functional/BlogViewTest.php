@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\agency_project_tests\Functional;
 
+use Drupal\block\Entity\Block;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\Core\File\FileExists;
 use Drupal\field\Entity\FieldConfig;
@@ -99,10 +100,23 @@ final class BlogViewTest extends BrowserTestBase {
    * Renders the same native image inline in three languages and in the listing.
    */
   public function testChroniqueImagePlacement(): void {
-    $this->container->get('module_installer')->install(['language', 'content_translation']);
+    $this->container->get('module_installer')->install(['language', 'content_translation', 'image', 'text', 'block']);
     $this->container = \Drupal::getContainer();
     $this->container->get('theme_installer')->install(['emerging_digital']);
     $this->config('system.theme')->set('default', 'emerging_digital')->save();
+    // The test installation does not import Agency's Article configuration.
+    NodeType::create([
+      'type' => 'article',
+      'name' => 'Article',
+      'new_revision' => TRUE,
+    ])->save();
+    Block::create([
+      'id' => 'chronique_test_content',
+      'theme' => 'emerging_digital',
+      'region' => 'content',
+      'plugin' => 'system_main_block',
+      'settings' => ['label_display' => FALSE],
+    ])->save();
 
     foreach (['fr', 'nl', 'en'] as $langcode) {
       if (!ConfigurableLanguage::load($langcode)) {
@@ -122,9 +136,21 @@ final class BlogViewTest extends BrowserTestBase {
       ->save();
     $this->container->get('content_translation.manager')->setEnabled('node', 'article', TRUE);
 
-    $body = FieldConfig::loadByName('node', 'article', 'body');
-    self::assertNotNull($body);
-    $body->set('translatable', TRUE)->save();
+    if (!FieldStorageConfig::loadByName('node', 'body')) {
+      FieldStorageConfig::create([
+        'field_name' => 'body',
+        'entity_type' => 'node',
+        'type' => 'text_with_summary',
+        'cardinality' => 1,
+      ])->save();
+    }
+    FieldConfig::create([
+      'field_name' => 'body',
+      'entity_type' => 'node',
+      'bundle' => 'article',
+      'label' => 'Body',
+      'translatable' => TRUE,
+    ])->save();
     FieldStorageConfig::create([
       'field_name' => 'field_feature_image',
       'entity_type' => 'node',
@@ -147,6 +173,11 @@ final class BlogViewTest extends BrowserTestBase {
         'mode' => $mode,
         'status' => TRUE,
       ]);
+      $display->setStatus(TRUE);
+      $display->setComponent('body', [
+        'type' => $mode === 'teaser' ? 'text_summary_or_trimmed' : 'text_default',
+        'label' => 'hidden',
+      ]);
       $display->setComponent('field_feature_image', [
         'type' => 'image',
         'label' => 'hidden',
@@ -154,8 +185,10 @@ final class BlogViewTest extends BrowserTestBase {
       ])->save();
     }
     // Exercise the real basic_html allowlist, including Drupal's heading IDs.
-    $format = FilterFormat::load('basic_html');
-    self::assertNotNull($format);
+    $format = FilterFormat::load('basic_html') ?? FilterFormat::create([
+      'format' => 'basic_html',
+      'name' => 'Basic HTML',
+    ]);
     $definition = Yaml::parseFile(DRUPAL_ROOT . '/../config/sync/filter.format.basic_html.yml');
     $format->setFilterConfig('filter_html', $definition['filters']['filter_html'])->save();
 

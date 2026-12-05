@@ -485,21 +485,25 @@ final class GovernedEditorialPublicationKernelTest extends KernelTestBase {
     $payload['schema_version'] = 2;
     $payload['issue_number'] = 1607;
     $payload['nl'] = $payload['en'];
+    $placement = '<p>Intro</p><p><em>Caption</em></p><h3 id="agency-feature-image">Transcript</h3>';
     foreach (['fr', 'nl', 'en'] as $langcode) {
-      $payload[$langcode]['body_html'] = '<p>Intro</p><h2 id="agency-feature-image">Transcript</h2><p>Dialogue</p>';
+      $payload[$langcode]['body_html'] = $placement . '<p>Dialogue</p>';
     }
     $this->publisher->validatePayload($payload, 1607);
 
     $cases = [
       '<p>No placement</p>',
-      '<h2 id="agency-feature-image">Transcript</h2><p>Dialogue</p>',
-      '<p>Intro</p><blockquote><h2 id="agency-feature-image">Transcript</h2></blockquote>',
-      '<p>Intro</p><h2 id="agency-feature-image">One</h2><h2 id="agency-feature-image">Two</h2>',
-      '<p>Intro</p><h2 id="agency-feature-image" onclick="alert(1)">Transcript</h2>',
-      '<p>Intro</p><h2 id="another-anchor">Transcript</h2>',
-      '<p>Intro</p><h2 id="agency-feature-image">Transcript</h2><img src="https://example.invalid/image.png" alt="Unapproved">',
-      '<p>Intro</p><h2 id="agency-feature-image">Transcript</h2><img data-entity-type="file" data-entity-uuid="123">',
-      '<p>Intro</p><h2 id="agency-feature-image">Transcript</h2><a href="https://example.invalid">Unapproved</a>',
+      '<h3 id="agency-feature-image">Transcript</h3><p>Dialogue</p>',
+      '<p>Intro</p><h3 id="agency-feature-image">Transcript</h3>',
+      '<p><em>Caption</em></p><h3 id="agency-feature-image">Transcript</h3>',
+      '<p>Intro</p><p><em>Caption</em></p><blockquote><h3 id="agency-feature-image">Transcript</h3></blockquote>',
+      $placement . $placement,
+      str_replace('id="agency-feature-image"', 'id="agency-feature-image" onclick="alert(1)"', $placement),
+      str_replace('agency-feature-image', 'another-anchor', $placement),
+      str_replace(['<h3', '</h3>'], ['<h2', '</h2>'], $placement),
+      $placement . '<img src="https://example.invalid/image.png" alt="Unapproved">',
+      $placement . '<img data-entity-type="file" data-entity-uuid="123">',
+      $placement . '<a href="https://example.invalid">Unapproved</a>',
     ];
     foreach (['fr', 'nl', 'en'] as $langcode) {
       foreach ($cases as $body) {

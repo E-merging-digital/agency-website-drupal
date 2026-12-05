@@ -38,6 +38,7 @@
           {{ agency_article_body_before }}
           <figure class="ed-article__media">
             {{ content.field_feature_image }}
+            <figcaption>{{ agency_article_caption }}</figcaption>
           </figure>
           {{ agency_article_body_after }}
         {% elseif agency_article_rendered_body is defined %}

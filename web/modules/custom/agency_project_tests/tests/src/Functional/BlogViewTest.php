@@ -124,7 +124,7 @@ final class BlogViewTest extends BrowserTestBase {
 
     $body = FieldConfig::loadByName('node', 'article', 'body');
     self::assertNotNull($body);
-    $body->setTranslatable(TRUE)->save();
+    $body->set('translatable', TRUE)->save();
     FieldStorageConfig::create([
       'field_name' => 'field_feature_image',
       'entity_type' => 'node',
@@ -172,7 +172,8 @@ final class BlogViewTest extends BrowserTestBase {
       'title' => 'Chronique FR',
       'status' => 1,
       'body' => [
-        'value' => '<p>Intro FR</p><h2 id="agency-feature-image">Transcript FR</h2><p>Dialogue FR</p>',
+        'value' => '<p>Intro FR</p><p><em>Caption FR</em></p>' .
+        '<h3 id="agency-feature-image">Transcript FR</h3><p>Dialogue FR</p>',
         'format' => 'basic_html',
       ],
       'field_feature_image' => $image,
@@ -183,7 +184,8 @@ final class BlogViewTest extends BrowserTestBase {
         'title' => "Chronique $label",
         'status' => 1,
         'body' => [
-          'value' => "<p>Intro $label</p><h2 id=\"agency-feature-image\">Transcript $label</h2><p>Dialogue $label</p>",
+          'value' => "<p>Intro $label</p><p><em>Caption $label</em></p>" .
+          "<h3 id=\"agency-feature-image\">Transcript $label</h3><p>Dialogue $label</p>",
           'format' => 'basic_html',
         ],
         'field_feature_image' => ['target_id' => $file->id(), 'alt' => "Illustration $label"],
@@ -213,7 +215,10 @@ final class BlogViewTest extends BrowserTestBase {
       $rendered_image = $figure->find('css', 'img');
       self::assertNotNull($rendered_image);
       self::assertSame("Illustration $label", $rendered_image->getAttribute('alt'));
-      $this->assertSession()->elementExists('css', '.ed-article__body figure + h2#agency-feature-image + p');
+      $caption = $figure->find('css', 'figcaption');
+      self::assertNotNull($caption);
+      self::assertSame("Caption $label", $caption->getText());
+      $this->assertSession()->elementExists('css', '.ed-article__body figure + h3#agency-feature-image + p');
       $this->assertSession()->pageTextContains("Dialogue $label");
       $this->getSession()->visit($this->baseUrl . "/$langcode/blog");
       $this->assertSession()->statusCodeEquals(200);

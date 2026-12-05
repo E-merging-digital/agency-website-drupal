@@ -606,10 +606,12 @@ final class AgencyEditorialPublication {
       $allowedAttributes = $tag === 'a' ? ['href'] : [];
       // #1607: a single native heading anchor places the existing feature image.
       // No image URL, file reference or new HTML tag is admitted.
-      if ($issueNumber === 1607 && $tag === 'h2' && $element->getAttribute('id') === 'agency-feature-image') {
-        if ($element->parentNode?->nodeName !== 'body' || !$element->previousElementSibling
+      if ($issueNumber === 1607 && $tag === 'h3' && $element->getAttribute('id') === 'agency-feature-image') {
+        $caption = $element->previousElementSibling;
+        if ($element->parentNode?->nodeName !== 'body' || $caption?->tagName !== 'p'
+          || !$caption->previousElementSibling || trim($caption->textContent) === ''
           || trim($element->textContent) === '') {
-          throw new InvalidArgumentException("$label requires a top-level image heading after introductory content.");
+          throw new InvalidArgumentException("$label requires a top-level transcript heading after a caption and introductory content.");
         }
         $allowedAttributes = ['id'];
         $inlineImagePlacements++;
@@ -650,8 +652,9 @@ final class AgencyEditorialPublication {
       }
     }
     if ($issueNumber === 1607 && ($inlineImagePlacements !== 1
-      || substr_count($value, '<h2 id="agency-feature-image">') !== 1)) {
-      throw new InvalidArgumentException("$label requires exactly one canonical feature-image heading.");
+      || substr_count($value, '<h3 id="agency-feature-image">') !== 1
+      || preg_match('~<p><em>[^<]+</em></p>\s*<h3 id="agency-feature-image">~u', $value) !== 1)) {
+      throw new InvalidArgumentException("$label requires exactly one canonical feature-image heading with its preceding caption.");
     }
   }
 

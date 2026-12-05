@@ -28,18 +28,22 @@ function emerging_digital_preprocess_node(array &$variables): void {
     && $node->hasField('body') && $node->hasField('field_feature_image')
     && !$node->get('field_feature_image')->isEmpty()
     && isset($variables['content']['body'], $variables['content']['field_feature_image'])) {
-    $marker = '<h2 id="agency-feature-image">';
+    $marker = '<h3 id="agency-feature-image">';
     $body = $node->get('body')->first();
     if ($body && $body->format === 'basic_html' && substr_count((string) $body->value, $marker) === 1) {
       // Render through Drupal in the current render context to preserve text
       // filters, cache metadata and attachments. Never render raw body HTML.
       $rendered = (string) \Drupal::service('renderer')->render($variables['content']['body']);
       $variables['agency_article_rendered_body'] = Markup::create($rendered);
-      if (substr_count($rendered, $marker) === 1) {
-        [$before, $after] = explode($marker, $rendered, 2);
-        // Both fragments are already filtered and rendered by Drupal.
-        $variables['agency_article_body_before'] = Markup::create($before);
-        $variables['agency_article_body_after'] = Markup::create($marker . $after);
+      $pattern = '~(<p><em>[^<]+</em></p>\s*)<h3 id="agency-feature-image">~u';
+      if (substr_count($rendered, $marker) === 1
+        && preg_match($pattern, $rendered, $placement, PREG_OFFSET_CAPTURE)) {
+        $offset = $placement[0][1];
+        $caption = $placement[1][0];
+        // Move only the already filtered caption into the native figure.
+        $variables['agency_article_body_before'] = Markup::create(substr($rendered, 0, $offset));
+        $variables['agency_article_caption'] = Markup::create($caption);
+        $variables['agency_article_body_after'] = Markup::create(substr($rendered, $offset + strlen($caption)));
       }
     }
   }

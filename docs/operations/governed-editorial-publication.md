@@ -369,6 +369,58 @@ and mobile views. The final approval is a **new direct, unedited**
 GitHub OWNER/User/non-App issue comment headed:
 
 ```text
+
+### Trilingual localized WebP manifest v2 (#1607)
+
+The same native PREPROD inspect and governed publication workflows accept a
+distinct image per FR/EN/NL translation. Shared-image manifests remain v1;
+their profile, receipts and approvals retain their original meaning. A
+localized source produces a **v2 manifest** with exactly three language keys,
+each binding the PREPROD FID, File UUID, bounded public articles URI, filename,
+SHA-256, MIME, decoded dimensions, byte count and ALT. The manifest also binds
+the node UUID/revision, owner payload, live main and current language aliases.
+Every file is independently decoded and the source is re-read for drift.
+The existing private WebP transfer uses the fixed names asset.webp (FR),
+asset-en.webp and asset-nl.webp; the FR entry remains the primary transport
+input, never a fallback for other languages. The derived profile contains
+localized_assets and its canonical digest covers all three entries.
+
+The v2 metadata-only bot receipt adds manifest_schema=2, asset_set_sha256
+(the canonical language-to-SHA mapping digest), fid/file_uuid/asset_sha256
+per language, and the exact preprod_url_fr/en/nl. The direct, unedited owner
+approval retains the original native approval fields (FR primary identity in
+the original singular image fields), and additionally requires:
+
+~~~text
+IMAGE_MANIFEST_SCHEMA = 2
+IMAGE_ASSET_SET_SHA256 = <asset_set_sha256>
+PREPROD_IMAGE_FID_FR = <fid_fr>
+PREPROD_IMAGE_FILE_UUID_FR = <file_uuid_fr>
+PREPROD_IMAGE_ASSET_SHA256_FR = <asset_sha256_fr>
+PREPROD_IMAGE_FID_EN = <fid_en>
+PREPROD_IMAGE_FILE_UUID_EN = <file_uuid_en>
+PREPROD_IMAGE_ASSET_SHA256_EN = <asset_sha256_en>
+PREPROD_IMAGE_FID_NL = <fid_nl>
+PREPROD_IMAGE_FILE_UUID_NL = <file_uuid_nl>
+PREPROD_IMAGE_ASSET_SHA256_NL = <asset_sha256_nl>
+ALT_FR_NL_EN = APPROVED
+~~~
+
+The three reviewed URLs must match the v2 receipt. The original owner payload,
+human approval provenance, fresh live-main and PREPROD reread checks, fresh
+PROD dry-run, backup and rollback protections still apply. The existing
+File API attaches the exact set in an unpublished revision. Partial or
+different current references are refused; the final public revision and
+alias finalization are transactional and checked again before commit.
+No new route, permission or standalone localized image mutation is admitted.
+The #1607 candidate uses only its exact historical Article apply receipt
+#7429333142 (node 52, run 47461630821, candidate #7429221166) while the new
+image manifest and approval bind the current live main; no reapplication of
+the already reviewed Article is required. The exception is not available to
+other candidates or a shared-image manifest. No PROD authority is created by
+this source change.
+
+
 ## PROJECT LEAD — HUMAN APPROVAL / exact #<issue> candidate approved for PROD promotion
 CANDIDATE_ID = agency-article-<issue>
 CANDIDATE_REVISION = <exact owner payload comment ID>

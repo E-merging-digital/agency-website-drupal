@@ -94,6 +94,16 @@ try {
     throw new RuntimeException('PROD promotion requires publication_intent=true.');
   }
   $image->validateProfile($profile, $issueNumber);
+  $localized = isset($profile['localized_assets']);
+  if ($issueNumber === 1607 && !$localized) {
+    throw new RuntimeException('Chronique promotion requires its localized image contract.');
+  }
+  if ($localized) {
+    if (($payload['schema_version'] ?? NULL) !== 2) {
+      throw new RuntimeException('Localized profile requires the trilingual payload.');
+    }
+    $image->validateLocalizedAssets($profile, $issueNumber, $assetPath);
+  }
 
   // The Article is deliberately staged unpublished. If image materialization
   // fails, no new public Article can escape without the approved visual.
@@ -101,11 +111,14 @@ try {
   $stagedPayload['published'] = FALSE;
   $stageResult = $publisher->apply($stagedPayload, $issueNumber, $payloadSha);
 
-  $imageResult = $image->apply($profile, $issueNumber, $assetPath, $issueNumber === 1404);
+  $imageResult = $image->apply($profile, $issueNumber, $assetPath, $issueNumber === 1404 || $localized);
   if (!in_array($imageResult['verdict'] ?? '', ['APPLIED', 'REPAIRED', 'IDEMPOTENT'], TRUE)) {
     throw new RuntimeException('Feature image did not converge before publication.');
   }
 
+  // The staged Article remains unpublished if final publication or alias
+  // finalization fails. Do not alter the historical mono-image contract.
+  $transaction = $localized ? \Drupal::database()->startTransaction() : NULL;
   $promotionResult = $promotion->finalize(
     $payload,
     $profile,
@@ -114,6 +127,15 @@ try {
   );
   $aliasResult = $finalizer->apply($issueNumber, $payloadSha, ($payload['schema_version'] ?? NULL) === 2);
 
+  if ($localized) {
+    // Alias finalization may save the node. Re-read all translated images and
+    // publication states before committing the public revision.
+    \Drupal::entityTypeManager()->getStorage('node')->resetCache([(int) $promotionResult['node']['id']]);
+    if ($promotion->finalize($payload, $profile, $issueNumber, $payloadSha)['verdict'] !== 'IDEMPOTENT') {
+      throw new RuntimeException('Localized post-publication state did not converge.');
+    }
+    unset($transaction);
+  }
   $result = [
     'status' => 'PASS',
     'verdict' => $promotionResult['verdict'],
@@ -131,6 +153,9 @@ try {
   $writeResult($result);
 }
 catch (Throwable $exception) {
+  if (isset($transaction)) {
+    $transaction->rollBack();
+  }
   $writeResult([
     'status' => 'FAIL',
     'verdict' => 'FAIL_CLOSED',

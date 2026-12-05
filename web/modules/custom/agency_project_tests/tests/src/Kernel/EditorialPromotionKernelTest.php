@@ -74,7 +74,7 @@ final class EditorialPromotionKernelTest extends KernelTestBase {
     $this->installSchema('file', ['file_usage']);
     $this->installConfig(['system', 'filter']);
 
-    foreach (['fr', 'en'] as $langcode) {
+    foreach (['fr', 'en', 'nl'] as $langcode) {
       if (ConfigurableLanguage::load($langcode) === NULL) {
         ConfigurableLanguage::createFromLangcode($langcode)->save();
       }
@@ -111,6 +111,7 @@ final class EditorialPromotionKernelTest extends KernelTestBase {
       'name' => 'Conseil',
     ]);
     $category->addTranslation('en', ['name' => 'Consulting']);
+    $category->addTranslation('nl', ['name' => 'Advies']);
     $category->save();
     $this->categoryTid = (int) $category->id();
 
@@ -197,6 +198,148 @@ final class EditorialPromotionKernelTest extends KernelTestBase {
 
     $idempotent = $this->promotion->finalize($payload, $profile, 999, $hash);
     self::assertSame('IDEMPOTENT', $idempotent['verdict']);
+  }
+
+  /**
+   * Three distinct native WebPs stay localized through staging and publication.
+   */
+  public function testLocalizedImagesConvergeBeforePublication(): void {
+    if (!defined('AGENCY_EDITORIAL_FEATURE_IMAGE_LIBRARY_ONLY')) {
+      define('AGENCY_EDITORIAL_FEATURE_IMAGE_LIBRARY_ONLY', TRUE);
+    }
+    require_once dirname(DRUPAL_ROOT) . '/scripts/runner/editorial-feature-image.php';
+    $factory = ['AgencyEditorialFeatureImage', 'fromContainer'];
+    self::assertIsCallable($factory);
+    $helper = $factory($this->container);
+    $payload = $this->validPayload();
+    $payload['schema_version'] = 2;
+    $payload['issue_number'] = 1607;
+    $payload['nl'] = [
+      'title' => 'Goedgekeurd artikel',
+      'short_description' => 'Exacte beschrijving.',
+      'body_html' => '<h2>Bewijs</h2><p>Goedgekeurde inhoud.</p>',
+    ];
+    foreach (['fr', 'en', 'nl'] as $lang) {
+      $payload[$lang]['body_html'] .= '<p><em>Caption</em></p><h3 id="agency-feature-image">Transcript</h3><p>Text.</p>';
+    }
+    $hash = str_repeat('c', 64);
+    $staged = $payload;
+    $staged['published'] = FALSE;
+    $result = $this->publisher->apply($staged, 1607, $hash);
+    $nid = $result['node']['id'];
+    $storage = $this->container->get('entity_type.manager')->getStorage('node');
+
+    $temp = tempnam(sys_get_temp_dir(), 'agency-localized-');
+    self::assertIsString($temp);
+    unlink($temp);
+    $paths = ['fr' => $temp . '.webp', 'en' => $temp . '-en.webp', 'nl' => $temp . '-nl.webp'];
+    $assets = [];
+    try {
+      $color = 0;
+      foreach ($paths as $lang => $path) {
+        $raster = imagecreatetruecolor(2, 2);
+        self::assertInstanceOf(\GdImage::class, $raster);
+        imagefill($raster, 0, 0, imagecolorallocate($raster, $color, 0, 0));
+        self::assertTrue(imagewebp($raster, $path));
+        imagedestroy($raster);
+        $color += 100;
+        $assetHash = hash_file('sha256', $path);
+        self::assertIsString($assetHash);
+        $assets[$lang] = [
+          'path' => 'assets/editorial/native-preprod-1607' . ($lang === 'fr' ? '' : '-' . $lang) . '.webp',
+          'filename' => 'agency-native-' . substr($assetHash, 0, 16) . '.webp',
+          'sha256' => $assetHash,
+          'mime' => 'image/webp',
+          'width' => 2,
+          'height' => 2,
+          'max_bytes' => filesize($path),
+        ];
+      }
+      self::assertCount(3, array_unique(array_column($assets, 'sha256')));
+      $profile = [
+        'issue_number' => 1607,
+        'bundle' => 'article',
+        'article_payload_sha256' => $hash,
+        'field_name' => 'field_feature_image',
+        'asset' => $assets['fr'],
+        'localized_assets' => $assets,
+        'alt' => ['fr' => 'Image FR', 'en' => 'Image EN', 'nl' => 'Afbeelding NL'],
+      ];
+      $nlBytes = file_get_contents($paths['nl']);
+      self::assertIsString($nlBytes);
+      file_put_contents($paths['nl'], file_get_contents($paths['en']));
+      try {
+        $helper->apply($profile, 1607, $paths['fr'], TRUE);
+        self::fail('Wrong localized bytes were accepted.');
+      }
+      catch (\RuntimeException $exception) {
+        self::assertStringContainsString('asset', $exception->getMessage());
+      }
+      $storage->resetCache([$nid]);
+      $node = Node::load($nid);
+      self::assertNotNull($node);
+      foreach (array_keys($paths) as $lang) {
+        self::assertFalse($node->getTranslation($lang)->isPublished());
+        self::assertTrue($node->getTranslation($lang)->get('field_feature_image')->isEmpty());
+      }
+
+      file_put_contents($paths['nl'], $nlBytes);
+      self::assertSame('APPLIED', $helper->apply($profile, 1607, $paths['fr'], TRUE)['verdict']);
+      $storage->resetCache([$nid]);
+      $node = Node::load($nid);
+      self::assertNotNull($node);
+      $fids = [];
+      foreach (array_keys($paths) as $lang) {
+        $translation = $node->getTranslation($lang);
+        self::assertFalse($translation->isPublished());
+        $item = $translation->get('field_feature_image')->first();
+        $fids[$lang] = (int) $item->target_id;
+        self::assertSame($profile['alt'][$lang], $item->alt);
+        self::assertSame($assets[$lang]['sha256'], hash_file('sha256', $item->entity->getFileUri()));
+      }
+      self::assertCount(3, array_unique($fids));
+      self::assertSame('IDEMPOTENT', $helper->apply($profile, 1607, $paths['fr'], TRUE)['verdict']);
+
+      // A language substitution must fail before any public state changes.
+      $node->getTranslation('nl')->set('field_feature_image', [['target_id' => $fids['en'], 'alt' => $profile['alt']['nl']]]);
+      $node->save();
+      try {
+        $this->promotion->finalize($payload, $profile, 1607, $hash);
+        self::fail('Wrong language image was published.');
+      }
+      catch (\RuntimeException $exception) {
+        self::assertStringContainsString('Localized promotion image drifted', $exception->getMessage());
+      }
+      $storage->resetCache([$nid]);
+      $node = Node::load($nid);
+      self::assertNotNull($node);
+      foreach (array_keys($paths) as $lang) {
+        self::assertFalse($node->getTranslation($lang)->isPublished());
+      }
+      $node->getTranslation('nl')->set('field_feature_image', [['target_id' => $fids['nl'], 'alt' => $profile['alt']['nl']]]);
+      $node->save();
+      self::assertSame('PROMOTED', $this->promotion->finalize($payload, $profile, 1607, $hash)['verdict']);
+      $storage->resetCache([$nid]);
+      $node = Node::load($nid);
+      self::assertNotNull($node);
+      foreach (array_keys($paths) as $lang) {
+        $translation = $node->getTranslation($lang);
+        self::assertTrue($translation->isPublished());
+        $item = $translation->get('field_feature_image')->first();
+        self::assertSame($fids[$lang], (int) $item->target_id);
+        self::assertSame($profile['alt'][$lang], $item->alt);
+        self::assertSame($assets[$lang]['sha256'], hash_file('sha256', $item->entity->getFileUri()));
+      }
+      self::assertSame('IDEMPOTENT', $helper->apply($profile, 1607, $paths['fr'], TRUE)['verdict']);
+      self::assertSame('IDEMPOTENT', $this->promotion->finalize($payload, $profile, 1607, $hash)['verdict']);
+    }
+    finally {
+      foreach ($paths as $path) {
+        if (is_file($path)) {
+          unlink($path);
+        }
+      }
+    }
   }
 
   /**
@@ -294,8 +437,13 @@ final class EditorialPromotionKernelTest extends KernelTestBase {
       'bundle' => 'article',
       'label' => 'Feature image',
       'translatable' => TRUE,
+      'third_party_settings' => [
+        'content_translation' => [
+          'translation_sync' => ['alt' => '0', 'title' => '0', 'file' => 'file'],
+        ],
+      ],
       'settings' => [
-        'file_extensions' => 'png',
+        'file_extensions' => 'png webp',
         'alt_field' => TRUE,
         'alt_field_required' => TRUE,
       ],

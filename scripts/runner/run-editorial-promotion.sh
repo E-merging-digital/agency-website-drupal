@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+umask 077
 
 ISSUE_NUMBER="${ISSUE_NUMBER:-}"
 PAYLOAD_SHA256="${PAYLOAD_SHA256:-}"
@@ -43,6 +44,17 @@ print(hashlib.sha256(canonical.encode('utf-8')).hexdigest())
 PY_PROFILE
 )"
 [[ "$actual_profile_sha" == "$PROFILE_SHA256" ]]
+localized="$(jq -er --arg issue "$ISSUE_NUMBER" '.profiles[$issue] | if has("localized_assets") then "yes" else "no" end' "$PROFILE_FILE")"
+if [[ "$localized" == yes ]]; then
+  [[ "$ASSET_FILE" == *.webp ]]
+  for lang in fr en nl; do
+    path="$ASSET_FILE"
+    [[ "$lang" == fr ]] || path="${ASSET_FILE%.webp}-$lang.webp"
+    expected="$(jq -er --arg issue "$ISSUE_NUMBER" --arg lang "$lang" '.profiles[$issue].localized_assets[$lang].sha256' "$PROFILE_FILE")"
+    [[ "$expected" =~ ^[0-9a-f]{64}$ && -f "$path" ]]
+    [[ "$(sha256sum "$path" | awk '{print $1}')" == "$expected" ]]
+  done
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PUBLICATION_LIBRARY="$SCRIPT_DIR/editorial-publication.php"
@@ -76,7 +88,7 @@ ssh_opts=(-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o Ser
 cleanup_remote() {
   set +e
   ssh "${ssh_opts[@]}" "$remote_target" \
-    "rm -f '$remote_publication' '$remote_image' '$remote_promotion' '$remote_runtime' '$remote_payload' '$remote_profile' '$remote_asset' '$remote_result'" \
+    "rm -f '$remote_publication' '$remote_image' '$remote_promotion' '$remote_runtime' '$remote_payload' '$remote_profile' '$remote_asset' '${remote_asset%.webp}-en.webp' '${remote_asset%.webp}-nl.webp' '$remote_result'" \
     >/dev/null 2>&1
 }
 trap cleanup_remote EXIT
@@ -88,6 +100,11 @@ scp "${ssh_opts[@]}" "$RUNTIME_SCRIPT" "$remote_target:$remote_runtime" >/dev/nu
 scp "${ssh_opts[@]}" "$PAYLOAD_FILE" "$remote_target:$remote_payload" >/dev/null
 scp "${ssh_opts[@]}" "$PROFILE_FILE" "$remote_target:$remote_profile" >/dev/null
 scp "${ssh_opts[@]}" "$ASSET_FILE" "$remote_target:$remote_asset" >/dev/null
+if [[ "$localized" == yes ]]; then
+  for lang in en nl; do
+    scp "${ssh_opts[@]}" "${ASSET_FILE%.webp}-$lang.webp" "$remote_target:${remote_asset%.webp}-$lang.webp" >/dev/null
+  done
+fi
 
 # A recoverable partial failure may leave only an unpublished Article staged in
 # PROD. Backup is taken before any Drupal mutation.

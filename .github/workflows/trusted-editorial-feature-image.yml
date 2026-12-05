@@ -168,6 +168,11 @@ jobs:
             value="$(jq -er --arg key "$name" '.[$key]' "$identity")"
             echo "$name=$value" >> "$GITHUB_OUTPUT"
           done
+          if [[ "$(jq -r '.manifest_schema // 1' "$identity")" == 2 ]]; then
+            for name in manifest_schema asset_set_sha256 fid_fr file_uuid_fr asset_sha256_fr fid_en file_uuid_en asset_sha256_en fid_nl file_uuid_nl asset_sha256_nl preprod_url_fr preprod_url_en preprod_url_nl; do
+              echo "$name=$(jq -er --arg key "$name" '.[$key]' "$identity")" >> "$GITHUB_OUTPUT"
+            done
+          fi
 
       - name: Purge private native WebP staging
         if: ${{ always() && github.event.issue.number >= 1542 }}
@@ -194,6 +199,20 @@ jobs:
           REVISION_ID: ${{ steps.native_source.outputs.revision_id }}
           FID: ${{ steps.native_source.outputs.fid }}
           FILE_UUID: ${{ steps.native_source.outputs.file_uuid }}
+          MANIFEST_SCHEMA: ${{ steps.native_source.outputs.manifest_schema }}
+          ASSET_SET_SHA256: ${{ steps.native_source.outputs.asset_set_sha256 }}
+          FID_FR: ${{ steps.native_source.outputs.fid_fr }}
+          FILE_UUID_FR: ${{ steps.native_source.outputs.file_uuid_fr }}
+          ASSET_SHA256_FR: ${{ steps.native_source.outputs.asset_sha256_fr }}
+          FID_EN: ${{ steps.native_source.outputs.fid_en }}
+          FILE_UUID_EN: ${{ steps.native_source.outputs.file_uuid_en }}
+          ASSET_SHA256_EN: ${{ steps.native_source.outputs.asset_sha256_en }}
+          FID_NL: ${{ steps.native_source.outputs.fid_nl }}
+          FILE_UUID_NL: ${{ steps.native_source.outputs.file_uuid_nl }}
+          ASSET_SHA256_NL: ${{ steps.native_source.outputs.asset_sha256_nl }}
+          PREPROD_URL_FR: ${{ steps.native_source.outputs.preprod_url_fr }}
+          PREPROD_URL_EN: ${{ steps.native_source.outputs.preprod_url_en }}
+          PREPROD_URL_NL: ${{ steps.native_source.outputs.preprod_url_nl }}
         run: |
           set -euo pipefail
           body="$(cat <<EOF
@@ -221,6 +240,12 @@ jobs:
           The native Drupal image was verified through pinned PREPROD SSH; no binary, public URL or arbitrary file path is published.
           EOF
           )"
+          if [[ "$MANIFEST_SCHEMA" == 2 ]]; then
+            for name in manifest_schema asset_set_sha256 fid_fr file_uuid_fr asset_sha256_fr fid_en file_uuid_en asset_sha256_en fid_nl file_uuid_nl asset_sha256_nl preprod_url_fr preprod_url_en preprod_url_nl; do
+              upper="${name^^}"
+              body+=$'\n'"$(printf '%s: %s%s%s' "$name" "$(printf '\140')" "${!upper}" "$(printf '\140')")"
+            done
+          fi
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "$body"
 
       - name: Prepare and decode the exact repository-owned image

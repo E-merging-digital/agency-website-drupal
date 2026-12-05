@@ -60,6 +60,11 @@ def canonical_profile(
         "asset",
         "alt",
     }
+    localized = "localized_assets" in profile
+    if localized:
+        if issue_number < 1542:
+            raise ApprovalError("Localized profile requires the native Article route.")
+        expected.add("localized_assets")
     if set(profile) != expected:
         raise ApprovalError("Feature-image profile keys are not exact.")
     if profile.get("issue_number") != issue_number:
@@ -113,6 +118,18 @@ def canonical_profile(
     if asset_sha != asset.get("sha256"):
         raise ApprovalError("Approved feature-image asset hash mismatch.")
 
+    if localized:
+        checker = runpy.run_path(str(Path(__file__).with_name("editorial-native-image-manifest.py")))
+        assets = profile["localized_assets"]
+        if (not isinstance(assets, dict) or set(assets) != {"fr", "en", "nl"}
+                or assets["fr"] != asset or set(alt) != set(assets)):
+            raise ApprovalError("Localized asset/profile language mismatch.")
+        for lang, path in checker["asset_paths"](asset_path).items():
+            entry = assets[lang]
+            if (not isinstance(entry, dict) or set(entry) != expected_asset
+                    or not path.is_file() or path.stat().st_size > 5_000_000
+                    or hashlib.sha256(path.read_bytes()).hexdigest() != entry["sha256"]):
+                raise ApprovalError("Localized asset bytes do not match the profile.")
     canonical = json.dumps(
         profile,
         ensure_ascii=False,
@@ -264,8 +281,8 @@ def validate_native_article(
     manifest = json.loads(args.native_manifest.read_text(encoding="utf-8"))
     # Reuse exactly the same snapshot checker as the PREPROD capture job.
     checker = runpy.run_path(str(Path(__file__).with_name("editorial-native-image-manifest.py")))
-    manifest_sha, derived_profile, derived_profile_sha = checker["validate_snapshot"](
-        manifest, args.asset_path.read_bytes(), args.issue_number,
+    manifest_sha, derived_profile, derived_profile_sha = checker["validate_source"](
+        manifest, args.asset_path, args.issue_number,
         int(args.candidate_revision), args.payload_sha256, args.trusted_main
     )
     if derived_profile != profile or derived_profile_sha != profile_sha:
@@ -295,7 +312,10 @@ def validate_native_article(
     if args.issue_number >= 1595 and not trilingual:
         raise ApprovalError("New Article requires the V2 trilingual owner payload.")
     required_alt = {"fr", "en", "nl"} if trilingual else {"fr", "en"}
-    if set(profile["alt"]) != required_alt or set(manifest["alt"]) != required_alt:
+    localized = manifest["schema_version"] == 2
+    primary_image = manifest["images"]["fr"] if localized else manifest
+    manifest_alt = {lang: image["alt"] for lang, image in manifest["images"].items()} if localized else manifest["alt"]
+    if set(profile["alt"]) != required_alt or set(manifest_alt) != required_alt:
         raise ApprovalError("Article image ALT must match the immutable owner payload languages.")
 
     approval, fields, urls = direct_owner_approval(comments, args.issue_number)
@@ -311,8 +331,8 @@ def validate_native_article(
         "PREPROD_NODE_ID": str(manifest["node_id"]),
         "PREPROD_NODE_UUID": manifest["node_uuid"],
         "PREPROD_ARTICLE_REVISION_AFTER_IMAGE": str(manifest["node_revision_id"]),
-        "PREPROD_IMAGE_FID": str(manifest["fid"]),
-        "PREPROD_IMAGE_FILE_UUID": manifest["file_uuid"],
+        "PREPROD_IMAGE_FID": str(primary_image["fid"]),
+        "PREPROD_IMAGE_FILE_UUID": primary_image["file_uuid"],
         "HUMAN_REVIEW": "PASS",
         "CONTENT": "APPROVED",
         "IMAGE": "APPROVED",
@@ -324,29 +344,48 @@ def validate_native_article(
         "CONTENT_CHANGE_AFTER_APPROVAL": "INVALIDATES_APPROVAL",
         "IMAGE_CHANGE_AFTER_APPROVAL": "INVALIDATES_APPROVAL",
     }
+    if localized:
+        image_identity = checker["localized_identity"](manifest)
+        exact.update({"IMAGE_MANIFEST_SCHEMA": "2",
+                      "IMAGE_ASSET_SET_SHA256": image_identity["asset_set_sha256"]})
+        for lang in ("fr", "en", "nl"):
+            for key in ("fid", "file_uuid", "asset_sha256"):
+                exact[f"PREPROD_IMAGE_{key.upper()}_{lang.upper()}"] = str(image_identity[f"{key}_{lang}"])
+    elif "IMAGE_MANIFEST_SCHEMA" in fields or "IMAGE_ASSET_SET_SHA256" in fields:
+        raise ApprovalError("A localized approval cannot authorize a legacy mono-image manifest.")
     for key, value in exact.items():
         if fields.get(key) != str(value):
             raise ApprovalError(f"Native Article approval field {key} does not match.")
     expected_urls = {"FR", "EN", "NL"} if trilingual else {"FR", "EN"}
     if set(urls) != expected_urls or not all(url.startswith(PREPROD_PREFIX) for url in urls.values()):
         raise ApprovalError("Direct native Article approval must bind all required PREPROD URLs.")
+    if localized and any(urls[lang.upper()] != image_identity[f"preprod_url_{lang}"]
+                         for lang in ("fr", "en", "nl")):
+        raise ApprovalError("Localized approval URLs must match the exact PREPROD aliases.")
     if trilingual and not urls["NL"].startswith(PREPROD_PREFIX + "nl/"):
         raise ApprovalError("NL owner approval URL must use the NL PREPROD route.")
     article_apply = re.fullmatch(r"([1-9][0-9]*) / SUCCESS", fields.get("PREPROD_ARTICLE_APPLY", ""))
     image_manifest_run = re.fullmatch(r"([1-9][0-9]*) / SUCCESS", fields.get("PREPROD_IMAGE_MANIFEST", ""))
     if article_apply is None or image_manifest_run is None:
         raise ApprovalError("Native Article PREPROD apply/manifest run identities are missing.")
+    apply_main = checker["article_apply_main"](args.issue_number, int(args.candidate_revision),
+                                             args.payload_sha256, args.trusted_main)
     article_receipt = matching_bot_receipt(comments,
         "### Agency editorial PREPROD candidate apply PASS", {
             "candidate_id": f"agency-article-{args.issue_number}",
             "candidate_revision": args.candidate_revision,
             "payload_sha256": args.payload_sha256,
-            "trusted_main": args.trusted_main,
+            "trusted_main": apply_main,
             "target": "PREPROD",
             "node_id": str(manifest["node_id"]),
             "run_id": article_apply.group(1),
             "prod_write": "NONE",
         })
+    if apply_main != args.trusted_main and (
+        article_receipt.get("id") != 7429333142 or manifest["node_id"] != 52
+        or article_apply.group(1) != "47461630821" or not localized
+    ):
+        raise ApprovalError("Exact historical Chronique apply receipt mismatch.")
     manifest_receipt = matching_bot_receipt(comments,
         "### Agency editorial native image manifest PASS", {
             "source": "DRUPAL_PREPROD_FILE_API",
@@ -361,12 +400,13 @@ def validate_native_article(
             "node_id": str(manifest["node_id"]),
             "node_uuid": manifest["node_uuid"],
             "revision_id": str(manifest["node_revision_id"]),
-            "fid": str(manifest["fid"]),
-            "file_uuid": manifest["file_uuid"],
+            "fid": str(primary_image["fid"]),
+            "file_uuid": primary_image["file_uuid"],
             "run_id": image_manifest_run.group(1),
             "target": "PREPROD",
             "prod_write": "NONE",
             "route_outcome": "success",
+            **{key: str(value) for key, value in checker["localized_identity"](manifest).items()},
         })
     # Replaying or superseding the manifest after the human GO requires a
     # new human approval, even when the image bytes happen to be identical.
@@ -405,7 +445,8 @@ def validate_native_article(
         "preprod_node_id": manifest["node_id"],
         "preprod_node_uuid": manifest["node_uuid"],
         "preprod_revision_id": manifest["node_revision_id"],
-        "preprod_fid": manifest["fid"],
+        "preprod_fid": primary_image["fid"],
+        **checker["localized_identity"](manifest),
         "fr_url": urls["FR"], "en_url": urls["EN"],
         **({"nl_url": urls["NL"]} if trilingual else {}),
         "image_waiver": "UNSUPPORTED",

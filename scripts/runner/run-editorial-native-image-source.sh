@@ -56,6 +56,11 @@ ssh "${ssh_opts[@]}" "$remote_target" \
   "set -euo pipefail; /var/www/agency-preprod/current/scripts/preproduction/validate-runtime.sh >/dev/null; cd /var/www/agency-preprod/current; AGENCY_IMAGE_ISSUE='$ISSUE_NUMBER' AGENCY_IMAGE_CANDIDATE_REVISION='$CANDIDATE_REVISION' AGENCY_IMAGE_TRUSTED_MAIN='$TRUSTED_MAIN' AGENCY_IMAGE_PAYLOAD_SHA='$PAYLOAD_SHA256' AGENCY_IMAGE_PAYLOAD_FILE='$remote_dir/payload.json' AGENCY_IMAGE_MANIFEST_FILE='$remote_dir/manifest.json' AGENCY_IMAGE_ASSET_FILE='$remote_dir/asset.webp' timeout 120s vendor/bin/drush php:script '$remote_dir/source.php'; /var/www/agency-preprod/current/scripts/preproduction/validate-runtime.sh >/dev/null"
 scp "${ssh_opts[@]}" "$remote_target:$remote_dir/manifest.json" "$NATIVE_IMAGE_DIR/manifest.json" >/dev/null
 scp "${ssh_opts[@]}" "$remote_target:$remote_dir/asset.webp" "$NATIVE_IMAGE_DIR/asset.webp" >/dev/null
+if [[ "$(jq -r '.schema_version' "$NATIVE_IMAGE_DIR/manifest.json")" == 2 ]]; then
+  for lang in en nl; do
+    scp "${ssh_opts[@]}" "$remote_target:$remote_dir/asset-$lang.webp" "$NATIVE_IMAGE_DIR/asset-$lang.webp" >/dev/null
+  done
+fi
 python3 "$helper" --issue "$ISSUE_NUMBER" \
   --candidate-revision "$CANDIDATE_REVISION" --payload-sha256 "$PAYLOAD_SHA256" \
   --trusted-main "$TRUSTED_MAIN" --manifest "$NATIVE_IMAGE_DIR/manifest.json" \

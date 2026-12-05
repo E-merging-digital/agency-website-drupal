@@ -325,3 +325,24 @@ The proof establishes the current capability state; historical request IDs and r
 
 
 No command in this document grants execution authority. Reload live main, #956 and current source identities before any real publication.
+
+## Local editorial role preservation (DEV only)
+
+The disabled-by-default `dev` Config Split stores the native partial patch of
+`user.role.content_editor` selected by the human administrator on 2026-12-05
+(#1606). The shared role and the PREPROD/PROD splits remain unchanged. The patch
+preserves the administrator's exact additional permissions, including the
+locally selected text formats; it does not add the currently absent Page
+translation or per-type media edit permissions.
+
+For an independently authorized local DDEV environment only, the human operator
+can opt in using the existing `settings.local.php.example` setting in their
+ignored `settings.local.php`. Do not copy unrelated development overrides just
+to enable this split. The base settings require DDEV and reject simultaneous
+PREPROD/PROD split activation. The existing native `drush cim` convergence then
+restores the local role patch on subsequent imports. Leave the split disabled
+on seed generation and all deployment environments. No account is created or
+assigned a role by this configuration; no agent access, session, permission
+bypass or publication authority follows from the split. R14 and all publication
+HOLDs remain applicable. Live activation and a real import are not implied by
+source review or CI.

@@ -7,6 +7,7 @@ namespace Drupal\Tests\agency_project_tests\Kernel;
 use Drupal\Core\File\FileExists;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\file\Entity\File;
 use Drupal\filter\Entity\FilterFormat;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\language\Entity\ConfigurableLanguage;
@@ -293,9 +294,12 @@ final class EditorialPromotionKernelTest extends KernelTestBase {
         $translation = $node->getTranslation($lang);
         self::assertFalse($translation->isPublished());
         $item = $translation->get('field_feature_image')->first();
-        $fids[$lang] = (int) $item->target_id;
-        self::assertSame($profile['alt'][$lang], $item->alt);
-        self::assertSame($assets[$lang]['sha256'], hash_file('sha256', $item->entity->getFileUri()));
+        self::assertNotNull($item);
+        $file = File::load((int) $item->get('target_id')->getValue());
+        self::assertInstanceOf(File::class, $file);
+        $fids[$lang] = (int) $item->get('target_id')->getValue();
+        self::assertSame($profile['alt'][$lang], $item->get('alt')->getValue());
+        self::assertSame($assets[$lang]['sha256'], hash_file('sha256', $file->getFileUri()));
       }
       self::assertCount(3, array_unique($fids));
       self::assertSame('IDEMPOTENT', $helper->apply($profile, 1607, $paths['fr'], TRUE)['verdict']);
@@ -336,9 +340,12 @@ final class EditorialPromotionKernelTest extends KernelTestBase {
         $translation = $node->getTranslation($lang);
         self::assertTrue($translation->isPublished());
         $item = $translation->get('field_feature_image')->first();
-        self::assertSame($fids[$lang], (int) $item->target_id);
-        self::assertSame($profile['alt'][$lang], $item->alt);
-        self::assertSame($assets[$lang]['sha256'], hash_file('sha256', $item->entity->getFileUri()));
+        self::assertNotNull($item);
+        $file = File::load((int) $item->get('target_id')->getValue());
+        self::assertInstanceOf(File::class, $file);
+        self::assertSame($fids[$lang], (int) $item->get('target_id')->getValue());
+        self::assertSame($profile['alt'][$lang], $item->get('alt')->getValue());
+        self::assertSame($assets[$lang]['sha256'], hash_file('sha256', $file->getFileUri()));
       }
       self::assertSame('IDEMPOTENT', $helper->apply($profile, 1607, $paths['fr'], TRUE)['verdict']);
       self::assertSame('IDEMPOTENT', $this->promotion->finalize($payload, $profile, 1607, $hash)['verdict']);

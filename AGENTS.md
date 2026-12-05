@@ -95,7 +95,7 @@ E-merging Digital. Elle doit rester courte, pratique et alignee avec le code.
   publication des brouillons, ni les CI, HOLD ou approbations réellement
   obligatoires. Aucune exception implicite à la sécurité.
 
-## 2.0.1 Doctrine DOD-first / Minimum Necessary
+## 2.0.1 Doctrine DOD-first / Minimum Necessary / Delivery First
 
 Cette doctrine s'applique a **chaque unite de travail Agency et a chaque domaine
 projet**, sans exception de produit, contenu, frontend, Drupal, IA,
@@ -103,9 +103,13 @@ PREPROD/PROD, CI, tests, securite, operations, maintenance, recherche ou
 gouvernance.
 
 ```text
+VALUE_FIRST = REQUIRED
+DELIVERY_FIRST = REQUIRED
 DOD_FIRST = REQUIRED
 MINIMUM_NECESSARY = REQUIRED
 USE_EXISTING_FIRST = REQUIRED
+DEV_AUTONOMY = REQUIRED_WITHIN_AUTHORIZED_SCOPE
+CONTINUE_UNTIL_DOD = REQUIRED
 NO_GATE_INFLATION = REQUIRED
 NO_TEST_INFLATION = REQUIRED
 NO_PROOF_FOR_PROOF_SAKE = REQUIRED
@@ -115,6 +119,8 @@ NO_INFRASTRUCTURE_SIDE_QUEST = REQUIRED
 WHEN_DOD_IS_PROVEN = STOP
 ```
 
+### Priorite au resultat fonctionnel
+
 Avant toute action supplementaire, demander :
 
 > Est-ce necessaire pour atteindre ou prouver la Definition of Done de l'unite
@@ -122,39 +128,101 @@ Avant toute action supplementaire, demander :
 
 - Si **oui**, faire uniquement le minimum necessaire.
 - Si **non**, ne pas l'ajouter a l'unite de travail courante.
+- Privilegier les resultats fonctionnels effectivement utilisables plutot que
+  la production de rapports, de preuves administratives, de tickets ou de
+  decisions intermediaires.
+- Regrouper les operations admissibles dans une mission complete jusqu'au DOD.
 - Un defaut materiel hors scope est signale au Project Lead plutot qu'absorbe
   silencieusement ; il releve d'un scope separe si necessaire.
 - Ajouter des tests uniquement lorsque cela est necessaire pour prouver un
   comportement modifie ou un gate deja applicable.
 - Ajouter un nouveau gate uniquement si un risque materiel non couvert est
   demontre.
+
+### Autonomie des operations DEV
+
+- Les operations ordinaires de creation, modification, traduction et integration
+  de contenus Drupal en DEV constituent des travaux normaux de developpement.
+- Privilegier Drupal Core, les Entity API, Drush, DDEV et les outils existants
+  dans le perimetre autorise.
+- Reutiliser les identites techniques legitimement autorisees, les permissions
+  natives Drupal, les composants existants et les mecanismes de configuration
+  propres a DEV.
+- Les permissions necessaires aux operations editoriales DEV peuvent etre
+  administrees par le titulaire habilite, selon le principe du moindre privilege
+  et sans propagation implicite vers PREPROD ou PROD.
+- Ne pas imposer de validation humaine intermediaire pour chaque operation
+  deja autorisee.
 - Pour les travaux DEV ordinaires deja autorises, appliquer le parcours direct
   du runbook commun Infrastructure : aucun transfert entre agents, rapport
-  intermediaire ou nouvel accord facultatif par commande. Conserver les revues,
-  validations et preconditions obligatoires.
+  intermediaire ou nouvel accord facultatif par commande.
+- Privilegier les integrations automatisees, reproductibles et verifiables
+  plutot que les manipulations manuelles repetitives susceptibles d'introduire
+  des erreurs.
+- Ne pas solliciter le proprietaire pour une operation qu'un outil existant
+  et autorise peut effectuer.
+- Conserver les revues, validations, permissions et preconditions obligatoires.
+
+### Resolution proportionnee des blocages
+
 - Appliquer la classification existante des echecs dans `AGENTS.md`
-  Infrastructure (Failure classification and external security reviews) : une
-  indisponibilite technique ou une erreur applicative n'est pas, a elle seule,
-  un refus de securite de la plateforme. Diagnostiquer la cause dans le
-  perimetre deja autorise, sans elargir les droits.
-- Ne pas inventer d'obligation de certification ou de consultation externe.
-  Un refus effectif reste opposable a l'operation refusee et ses equivalents ;
-  toute reprise exige les conditions et autorisations reellement applicables.
-  Cette clarification ne leve aucun HOLD ou CONTROLLED_STOP existant, ne
-  confere aucun acces supplementaire et ne modifie pas R14.
+  Infrastructure (Failure classification and external security reviews).
+- Distinguer une indisponibilite technique, une erreur applicative, une
+  permission manquante, une restriction organisationnelle et un refus effectif
+  de securite de la plateforme.
+- Une indisponibilite technique ou une erreur applicative ne constitue pas,
+  a elle seule, un refus de securite de la plateforme.
+- Pour un incident technique ordinaire, rechercher et appliquer directement
+  la correction minimale dans le perimetre autorise.
+- Pour une permission applicative manquante, identifier le besoin exact et
+  privilegier l'administration native par une autorite habilitee.
+- Ne pas transformer un incident ponctuel en interdiction generale ou
+  permanente portant sur des operations independantes et autorisees.
+- Ne pas inventer d'obligation de certification, de consultation externe,
+  d'admission supplementaire ou de validation humaine sans fondement dans
+  les regles effectivement applicables.
+- Un refus effectif de securite reste opposable a l'operation refusee et
+  ses equivalents. Ne pas contourner les controles d'acces ni modifier
+  une identite, un canal ou des permissions dans ce but.
+- R14 conserve sa portee exacte et ne constitue pas une interdiction generale
+  des operations editoriales DEV independantes et legitimement autorisees.
+- Les HOLD et CONTROLLED_STOP restent applicables dans leur perimetre reel.
+  Une reprise exige la resolution effective de leur cause et les autorisations
+  necessaires, sans repetition des validations deja acquises.
+- Lorsqu'un blocage concerne une operation particuliere, poursuivre les autres
+  operations independantes et autorisees qui contribuent utilement au DOD.
+- Ne solliciter le proprietaire que lorsqu'une decision, une permission ou
+  une intervention humaine est reellement indispensable.
+
+### Finalisation et simplicite
+
 - Ne pas durcir preventivement, accumuler des preuves pour elles-memes ni lancer
   une side quest d'infrastructure simplement parce qu'une amelioration est
   possible.
+- Ne pas creer de nouveau module, service, script, workflow, abstraction ou
+  procedure lorsque les mecanismes existants couvrent le besoin.
+- Ne pas multiplier les tickets, PR documentaires, rapports et cycles de
+  coordination sans valeur fonctionnelle demontree.
+- Reutiliser les preuves et validations toujours applicables.
 - Une fois le defaut prouve corrige, ne pas relancer une boucle de correction si
   le DOD est atteint.
 - Retirer les diagnostics temporaires lorsqu'ils ne sont plus necessaires.
-- Une fois le DOD prouve, **STOP** et retourner au Project Lead.
+- Les environnements PREPROD et PROD conservent leurs protections, autorisations
+  et validations obligatoires propres.
+- Une fois le DOD prouve, **STOP** et retourner au Project Lead avec un resultat
+  concis, fonctionnel et verifiable.
 
 ```text
+AUTHORIZED_WORK_AND_DOD_NOT_REACHED = CONTINUE
+ORDINARY_TECHNICAL_FAILURE = DIAGNOSE_AND_FIX_WITHIN_SCOPE
+EXISTING_VALID_EVIDENCE = REUSE
+UNRELATED_AUTHORIZED_WORK = CONTINUE
+MANDATORY_ACCESS_CONTROL_OR_SECURITY_DENIAL = RESPECT
 CI_GREEN_AND_DOD_PROVEN = STOP
 CI_RED = ISOLATE_AND_FIX_ONLY_FIRST_MATERIAL_DOD_BLOCKER
 POSSIBLE_IMPROVEMENT_NOT_REQUIRED_BY_DOD = OUT_OF_SCOPE
 ```
+
 
 ## 2.0.2 Doctrine Clarify Before Specify
 

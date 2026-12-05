@@ -301,10 +301,12 @@ final class EditorialPromotionKernelTest extends KernelTestBase {
       self::assertSame('IDEMPOTENT', $helper->apply($profile, 1607, $paths['fr'], TRUE)['verdict']);
 
       // A language substitution must fail before any public state changes.
-      $node->getTranslation('nl')->set('field_feature_image', [[
-        'target_id' => $fids['en'],
-        'alt' => $profile['alt']['nl'],
-      ]]);
+      $node->getTranslation('nl')->set('field_feature_image', [
+        [
+          'target_id' => $fids['en'],
+          'alt' => $profile['alt']['nl'],
+        ],
+      ]);
       $node->save();
       try {
         $this->promotion->finalize($payload, $profile, 1607, $hash);
@@ -319,10 +321,12 @@ final class EditorialPromotionKernelTest extends KernelTestBase {
       foreach (array_keys($paths) as $lang) {
         self::assertFalse($node->getTranslation($lang)->isPublished());
       }
-      $node->getTranslation('nl')->set('field_feature_image', [[
-        'target_id' => $fids['nl'],
-        'alt' => $profile['alt']['nl'],
-      ]]);
+      $node->getTranslation('nl')->set('field_feature_image', [
+        [
+          'target_id' => $fids['nl'],
+          'alt' => $profile['alt']['nl'],
+        ],
+      ]);
       $node->save();
       self::assertSame('PROMOTED', $this->promotion->finalize($payload, $profile, 1607, $hash)['verdict']);
       $storage->resetCache([$nid]);

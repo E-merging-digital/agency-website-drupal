@@ -166,13 +166,10 @@ final class BlogViewTest extends BrowserTestBase {
       'translatable' => TRUE,
       'settings' => ['uri_scheme' => 'public'],
     ])->save();
-    FieldConfig::create([
-      'field_name' => 'field_chronique_dialogue_image',
-      'entity_type' => 'node',
-      'bundle' => 'article',
-      'label' => 'Chronique dialogue',
-      'translatable' => TRUE,
-    ])->save();
+    $dialogueDefinition = Yaml::parseFile(DRUPAL_ROOT . '/../config/sync/field.field.node.article.field_chronique_dialogue_image.yml');
+    unset($dialogueDefinition['uuid']);
+    self::assertSame('0', $dialogueDefinition['third_party_settings']['content_translation']['translation_sync']['file']);
+    FieldConfig::create($dialogueDefinition)->save();
     foreach (['default', 'teaser'] as $mode) {
       $display = EntityViewDisplay::load("node.article.$mode") ?? EntityViewDisplay::create([
         'targetEntityType' => 'node',
@@ -276,6 +273,7 @@ final class BlogViewTest extends BrowserTestBase {
 
     // Once each translation gets a native second image, only this Article
     // switches to hero-at-top + localized dialogue inside the same body.
+    $dialogueIds = [];
     foreach (['fr', 'nl', 'en'] as $langcode) {
       $label = strtoupper($langcode);
       $dialogueFile = $this->container->get('file.repository')->writeData(
@@ -283,13 +281,25 @@ final class BlogViewTest extends BrowserTestBase {
       );
       $dialogueFile->setPermanent();
       $dialogueFile->save();
-      $translation = $langcode === 'fr' ? $node : $node->getTranslation($langcode);
+      $dialogueIds[$langcode] = (int) $dialogueFile->id();
+      $storage = $this->container->get('entity_type.manager')->getStorage('node');
+      $storage->resetCache([$node->id()]);
+      $node = $storage->load($node->id());
+      $translation = $node->getTranslation($langcode);
       $translation->set('field_chronique_dialogue_image', [
         'target_id' => $dialogueFile->id(),
         'alt' => "Dialogue $label",
       ]);
+      $translation->save();
     }
-    $node->save();
+    self::assertCount(3, array_unique($dialogueIds));
+    $storage->resetCache([$node->id()]);
+    $node = $storage->load($node->id());
+    foreach ($dialogueIds as $langcode => $fid) {
+      $image = $node->getTranslation($langcode)->get('field_chronique_dialogue_image');
+      self::assertSame($fid, (int) $image->target_id);
+      self::assertSame('Dialogue ' . strtoupper($langcode), $image->alt);
+    }
     drupal_flush_all_caches();
     foreach (['fr', 'nl', 'en'] as $langcode) {
       $label = strtoupper($langcode);

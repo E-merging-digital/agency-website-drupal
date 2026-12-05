@@ -13,7 +13,7 @@ third_party_settings:
     translation_sync:
       alt: '0'
       title: '0'
-      file: '0'
+      file: file
 id: node.article.field_feature_image
 field_name: field_feature_image
 entity_type: node

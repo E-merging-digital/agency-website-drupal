@@ -151,13 +151,10 @@ final class BlogViewTest extends BrowserTestBase {
       'translatable' => TRUE,
       'settings' => ['uri_scheme' => 'public'],
     ])->save();
-    FieldConfig::create([
-      'field_name' => 'field_feature_image',
-      'entity_type' => 'node',
-      'bundle' => 'article',
-      'label' => 'Feature image',
-      'translatable' => TRUE,
-    ])->save();
+    $featureDefinition = Yaml::parseFile(DRUPAL_ROOT . '/../config/sync/field.field.node.article.field_feature_image.yml');
+    unset($featureDefinition['uuid']);
+    self::assertSame('file', $featureDefinition['third_party_settings']['content_translation']['translation_sync']['file']);
+    FieldConfig::create($featureDefinition)->save();
     FieldStorageConfig::create([
       'field_name' => 'field_chronique_dialogue_image',
       'entity_type' => 'node',
@@ -168,7 +165,7 @@ final class BlogViewTest extends BrowserTestBase {
     ])->save();
     $dialogueDefinition = Yaml::parseFile(DRUPAL_ROOT . '/../config/sync/field.field.node.article.field_chronique_dialogue_image.yml');
     unset($dialogueDefinition['uuid']);
-    self::assertSame('0', $dialogueDefinition['third_party_settings']['content_translation']['translation_sync']['file']);
+    self::assertSame('file', $dialogueDefinition['third_party_settings']['content_translation']['translation_sync']['file']);
     FieldConfig::create($dialogueDefinition)->save();
     foreach (['default', 'teaser'] as $mode) {
       $display = EntityViewDisplay::load("node.article.$mode") ?? EntityViewDisplay::create([
@@ -273,30 +270,47 @@ final class BlogViewTest extends BrowserTestBase {
 
     // Once each translation gets a native second image, only this Article
     // switches to hero-at-top + localized dialogue inside the same body.
+    $featureIds = [];
     $dialogueIds = [];
+    $storage = $this->container->get('entity_type.manager')->getStorage('node');
     foreach (['fr', 'nl', 'en'] as $langcode) {
       $label = strtoupper($langcode);
+      $featureFile = $this->container->get('file.repository')->writeData(
+        $bytes, "public://chronique-feature-$langcode.png", FileExists::Replace
+      );
+      $featureFile->setPermanent();
+      $featureFile->save();
+      $featureIds[$langcode] = (int) $featureFile->id();
       $dialogueFile = $this->container->get('file.repository')->writeData(
         $bytes, "public://chronique-dialogue-$langcode.png", FileExists::Replace
       );
       $dialogueFile->setPermanent();
       $dialogueFile->save();
       $dialogueIds[$langcode] = (int) $dialogueFile->id();
-      $storage = $this->container->get('entity_type.manager')->getStorage('node');
       $storage->resetCache([$node->id()]);
       $node = $storage->load($node->id());
       $translation = $node->getTranslation($langcode);
+      $translation->set('field_feature_image', [
+        'target_id' => $featureFile->id(),
+        'alt' => "Illustration $label",
+      ]);
       $translation->set('field_chronique_dialogue_image', [
         'target_id' => $dialogueFile->id(),
         'alt' => "Dialogue $label",
       ]);
       $translation->save();
     }
+    self::assertCount(3, array_unique($featureIds));
     self::assertCount(3, array_unique($dialogueIds));
+    self::assertCount(6, array_unique(array_merge(array_values($featureIds), array_values($dialogueIds))));
     $storage->resetCache([$node->id()]);
     $node = $storage->load($node->id());
     foreach ($dialogueIds as $langcode => $fid) {
-      $image = $node->getTranslation($langcode)->get('field_chronique_dialogue_image');
+      $translation = $node->getTranslation($langcode);
+      $feature = $translation->get('field_feature_image');
+      self::assertSame($featureIds[$langcode], (int) $feature->target_id);
+      self::assertSame('Illustration ' . strtoupper($langcode), $feature->alt);
+      $image = $translation->get('field_chronique_dialogue_image');
       self::assertSame($fid, (int) $image->target_id);
       self::assertSame('Dialogue ' . strtoupper($langcode), $image->alt);
     }

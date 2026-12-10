@@ -146,7 +146,7 @@ jobs:
           transition = workflow in paths and git("rev-parse", f"{base}:{workflow}").strip() == b"1b2eb98aeef75ebb835b6a619a1f5c56f855315f"
           teaser_delta_ok = teaser not in paths or (
               git("rev-parse", f"{base}:{teaser}").strip() == b"cd4bd11d0809a2845ffc014ce5ccf5ae207ecd4c"
-              and git("rev-parse", f"{head}:{teaser}").strip() == b"d1f8536c3d7293028132664510f871a758b5eb5e"
+              and git("rev-parse", f"{head}:{teaser}").strip() == b"777e44f555084778255144c466974577be468732"
           )
           if not scope_ok(paths, version_delta_ok, transition, teaser_delta_ok):
               raise SystemExit("Forbidden or ambiguous #982 diff boundary")

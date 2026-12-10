@@ -202,24 +202,38 @@ jobs:
           set -euo pipefail
           out='artifacts/config-status-runtime-preflight-982'
           mkdir -p "$out"
+          echo 'PHASE=POLICY_FILE'
           # Confirm the actual versioned policy, not a hardcoded evidence claim.
           # shellcheck disable=SC2016
           ddev exec --raw -- php -r 'require "vendor/autoload.php"; $p = Symfony\Component\Yaml\Yaml::parseFile("docs/configuration-language-policy.yml"); exit(($p["schema_version"] ?? null) === 2 && ($p["status"] ?? null) === "enforced" && ($p["site_default_language"] ?? null) === "fr" && ($p["configuration_writes"]["resolved_langcode"] ?? null) === "fr" && ($p["configuration_writes"]["follow_site_default"] ?? null) === true && ($p["enforcement"]["resolved_locked_langcode"] ?? null) === "fr" && ($p["enforcement"]["follow_site_default"] ?? null) === true ? 0 : 1);'
           # #1316 VERIFY: permit only the known fresh-install normalization,
           # then require the actual active/sync checkpoint to converge.
+          echo 'PHASE=CONFIG_STATUS_BEFORE'
           ddev drush config:status --format=json > "$RUNNER_TEMP/config-status-982-before.json"
           jq -e 'type == "object" or type == "array"' "$RUNNER_TEMP/config-status-982-before.json" >/dev/null
           before_count="$(jq 'length' "$RUNNER_TEMP/config-status-982-before.json")"
+          jq -c '
+            {type: type, count: length,
+             entries: (if type == "object" then to_entries[:50] | map({
+               name: (.key | if length <= 150 and test("^[A-Za-z0-9_.-]+$") then . else "<redacted>" end),
+               state: (.value | if type == "object" then .state else null end
+                 | if . == "Different" or . == "Only in DB" or . == "Only in sync dir" then . else "<other>" end)
+             }) else [] end)}
+          ' "$RUNNER_TEMP/config-status-982-before.json"
+          echo 'PHASE=CONFIG_NORMALIZATION_GATE'
           if [[ "$before_count" != 0 ]]; then
             jq -e '
               type == "object"
               and (keys | sort) == ["language.entity.fr", "llms_txt.settings", "taxonomy.vocabulary.tags"]
               and ([.[] | .state] | all(. == "Different"))
             ' "$RUNNER_TEMP/config-status-982-before.json" >/dev/null
+            echo 'PHASE=CONFIG_IMPORT'
             ddev drush config:import -y > "$RUNNER_TEMP/config-import-982.log" 2>&1
           fi
+          echo 'PHASE=CONFIG_STATUS_FINAL'
           ddev drush config:status --format=json > "$RUNNER_TEMP/config-status-982-final.json"
           jq -e '(type == "object" or type == "array") and length == 0' "$RUNNER_TEMP/config-status-982-final.json" >/dev/null
+          echo 'PHASE=STRICT_COLLECTION_VERIFY'
           ddev exec env AGENCY_CONFIG_LANGUAGE_COLLECTION_MODE=VERIFY \
             vendor/bin/drush php:script \
             /var/www/html/scripts/runner/materialize-config-language-collections-1316.php \
@@ -229,8 +243,10 @@ jobs:
             and (.collections["language.fr"] | .match == true and .written == 0 and .deleted == 0)
             and (.collections["language.en"] | .match == true and .written == 0 and .deleted == 0)
           ' "$RUNNER_TEMP/collections-982.json" >/dev/null
+          echo 'PHASE=RUNTIME_PROOF'
           ddev drush php:script /var/www/html/scripts/runner/config-language-policy-candidate-1314-runtime-proof.php \
             > "$RUNNER_TEMP/runtime-982.json"
+          echo 'PHASE=RUNTIME_LOCK_ASSERTIONS'
           jq -e --slurpfile lock composer.lock '
             def locked($name): [$lock[0].packages[] | select(.name == $name) | .version] | if length == 1 then .[0] else error("Invalid lock identity") end;
             .schema_version == 1
@@ -245,8 +261,10 @@ jobs:
             and .canvas_version == locked("drupal/canvas")
             and .config_language_lock_version == locked("drupal/config_language_lock")
           ' "$RUNNER_TEMP/runtime-982.json" >/dev/null
+          echo 'PHASE=WORKTREE_CLEANLINESS'
           test -z "$(git status --porcelain -- config/sync)"
           git diff --quiet HEAD -- composer.lock
+          echo 'PHASE=EVIDENCE'
           jq --argjson before "$before_count" --arg lock_sha "$(sha256sum composer.lock | cut -d' ' -f1)" '
             . + {
               schema_version: 2,

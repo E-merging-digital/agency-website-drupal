@@ -24,6 +24,8 @@ jobs:
   static-validation:
     name: "#982 static metadata-only contracts"
     runs-on: ubuntu-24.04
+    outputs:
+      teaser_normalization: ${{ steps.scope.outputs.teaser_normalization }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -36,6 +38,7 @@ jobs:
           tools: composer:v2
           coverage: none
       - name: Validate shell, parser, workflow and forbidden diff boundaries
+        id: scope
         shell: bash
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -54,6 +57,7 @@ jobs:
           git diff --check "$BASE_SHA..$EXPECTED_HEAD"
           python3 - "$BASE_SHA" "$EXPECTED_HEAD" <<'PY'
           import json
+          import os
           import subprocess
           import sys
 
@@ -65,7 +69,8 @@ jobs:
               unit + "GovernedCanvasCatalogCiTest.php": "$packages['drupal/canvas']['version'] ?? NULL",
               unit + "ProdConfigSyncRuntimeDiagnostic980WorkflowTest.php": "$versions['drupal/canvas'] ?? NULL",
           }
-          allowed = {lock, workflow, *tests}
+          teaser = "config/sync/core.entity_view_display.node.article.teaser.yml"
+          allowed = {lock, workflow, teaser, *tests}
 
           def git(*args):
               return subprocess.check_output(["git", *args])
@@ -82,8 +87,12 @@ jobs:
           def assertion(version, expression):
               return f"self::assertSame('{version}', {expression});".encode()
 
-          def scope_ok(paths, version_delta_ok, workflow_transition=False):
-              if any(p.startswith(("composer.json", "docs/configuration-language-policy.yml", "config/sync/")) for p in paths):
+          def scope_ok(paths, version_delta_ok, workflow_transition=False, teaser_delta_ok=False):
+              if any(p.startswith(("composer.json", "docs/configuration-language-policy.yml")) or (p.startswith("config/sync/") and p != teaser) for p in paths):
+                  return False
+              # #1496: only the exact repair of the existing #1610 teaser
+              # is admissible in this independently reviewed transition.
+              if teaser in paths and not (lock in paths and workflow_transition and teaser_delta_ok):
                   return False
               if any(p.startswith("composer.lock") and p != lock for p in paths):
                   return False
@@ -106,6 +115,12 @@ jobs:
               and not scope_ok({lock, ".github/workflows/agency-command-dispatch.yml"}, True)
               and not scope_ok({lock, *tests}, version_only(sample, candidate + b" extra", "x", "1.0", "2.0"))
               and not scope_ok({lock, "config/sync/system.site.yml"}, True)
+              and scope_ok({lock, workflow, teaser, *tests}, True, True, True)
+              and not scope_ok({lock, workflow, teaser}, True, True)
+              and not scope_ok({lock, workflow, teaser}, True, False, True)
+              and not scope_ok({workflow, teaser}, True, True, True)
+              and not scope_ok({lock, workflow, teaser, "config/sync/system.site.yml"}, True, True, True)
+              and not scope_ok({lock, workflow, teaser, "scripts/runner/run-config-sync-runtime-diagnostic-961.sh"}, True, True, True)
               and not scope_ok({"docs/configuration-language-policy.yml"}, True)
               and not scope_ok({"composer.json"}, True)
           ):
@@ -129,9 +144,15 @@ jobs:
           # Only the historical #982 transition may include the gate itself.
           # Future workflow changes require a separate reviewed source delta.
           transition = workflow in paths and git("rev-parse", f"{base}:{workflow}").strip() == b"1b2eb98aeef75ebb835b6a619a1f5c56f855315f"
-          if not scope_ok(paths, version_delta_ok, transition):
+          teaser_delta_ok = teaser not in paths or (
+              git("rev-parse", f"{base}:{teaser}").strip() == b"cd4bd11d0809a2845ffc014ce5ccf5ae207ecd4c"
+              and git("rev-parse", f"{head}:{teaser}").strip() == b"d1f8536c3d7293028132664510f871a758b5eb5e"
+          )
+          if not scope_ok(paths, version_delta_ok, transition, teaser_delta_ok):
               raise SystemExit("Forbidden or ambiguous #982 diff boundary")
           print("DIFF_BOUNDARY=PASS")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("teaser_normalization=" + str(teaser in paths).lower() + "\n")
           PY
       - name: Install exact locked dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
@@ -198,6 +219,8 @@ jobs:
           unset admin_pass
       - name: Prove current policy v2 on disposable DDEV
         shell: bash
+        env:
+          TEASER_NORMALIZATION: ${{ needs.static-validation.outputs.teaser_normalization }}
         run: |
           set -euo pipefail
           out='artifacts/config-status-runtime-preflight-982'
@@ -247,6 +270,60 @@ jobs:
              }) else [] end)}
           ' "$RUNNER_TEMP/config-status-982-final.json"
           jq -e '(type == "object" or type == "array") and length == 0' "$RUNNER_TEMP/config-status-982-final.json" >/dev/null
+          case "$TEASER_NORMALIZATION" in
+            true)
+              echo 'PHASE=TEASER_NATIVE_SAVE_EXPORT'
+              # Save and export only the admitted display, on this disposable DB.
+              # shellcheck disable=SC2016
+              if ! ddev exec --raw -- vendor/bin/drush php:eval '
+                $name = "core.entity_view_display.node.article.teaser";
+                $active = \Drupal::service("config.storage");
+                $expected = \Drupal::service("config.storage.sync")->read($name);
+                $display = \Drupal::entityTypeManager()->getStorage("entity_view_display")->load("node.article.teaser");
+                if (!is_array($expected) || !$display || ($expected["hidden"]["field_chronique_dialogue_image"] ?? null) !== true || $display->getComponent("field_chronique_dialogue_image") !== null || $active->read($name) !== $expected) {
+                  throw new \RuntimeException("Unexpected teaser precondition");
+                }
+                $display->save();
+                $saved = $active->read($name);
+                if ($saved !== $expected) {
+                  foreach (["dependencies", "hidden", "content", "langcode"] as $key) {
+                    if (($saved[$key] ?? null) !== ($expected[$key] ?? null)) {
+                      echo "TEASER_NATIVE_DIFF=" . $key . "\n";
+                    }
+                  }
+                  throw new \RuntimeException("Native display save differs from admitted configuration");
+                }
+                $directory = sys_get_temp_dir() . "/agency-982-" . bin2hex(random_bytes(12));
+                if (!mkdir($directory, 0700)) {
+                  throw new \RuntimeException("Temporary export directory unavailable");
+                }
+                try {
+                  $export = new \Drupal\Core\Config\FileStorage($directory);
+                  if (!$export->write($name, $saved) || $export->read($name) !== $expected) {
+                    throw new \RuntimeException("Native export differs from admitted configuration");
+                  }
+                }
+                finally {
+                  if (is_file($directory . "/" . $name . ".yml")) {
+                    unlink($directory . "/" . $name . ".yml");
+                  }
+                  if (!rmdir($directory)) {
+                    throw new \RuntimeException("Temporary export cleanup failed");
+                  }
+                }
+                echo "TEASER_NATIVE_SAVE_EXPORT=PASS\n";
+              ' > "$RUNNER_TEMP/teaser-native-proof-982.log" 2>&1; then
+                grep -E '^TEASER_NATIVE_DIFF=(dependencies|hidden|content|langcode)$' "$RUNNER_TEMP/teaser-native-proof-982.log" || true
+                echo 'TEASER_NATIVE_SAVE_EXPORT=FAIL' >&2
+                exit 1
+              fi
+              grep -Fx 'TEASER_NATIVE_SAVE_EXPORT=PASS' "$RUNNER_TEMP/teaser-native-proof-982.log"
+              ddev drush config:status --format=json > "$RUNNER_TEMP/config-status-982-final.json"
+              jq -e '(type == "object" or type == "array") and length == 0' "$RUNNER_TEMP/config-status-982-final.json" >/dev/null
+              ;;
+            false) ;;
+            *) echo 'Invalid targeted normalization decision' >&2; exit 1 ;;
+          esac
           echo 'PHASE=STRICT_COLLECTION_VERIFY'
           ddev exec env AGENCY_CONFIG_LANGUAGE_COLLECTION_MODE=VERIFY \
             vendor/bin/drush php:script \

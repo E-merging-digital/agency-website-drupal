@@ -237,6 +237,15 @@ jobs:
           fi
           echo 'PHASE=CONFIG_STATUS_FINAL'
           ddev drush config:status --format=json > "$RUNNER_TEMP/config-status-982-final.json"
+          echo 'PHASE=CONFIG_FINAL_METADATA'
+          jq -c '
+            {type: type, count: length,
+             entries: (if type == "object" then to_entries[:50] | map({
+               name: (.key | if length <= 150 and test("^[A-Za-z0-9_.-]+$") then . else "<redacted>" end),
+               state: (.value | if type == "object" then .state else null end
+                 | if . == "Different" or . == "Only in DB" or . == "Only in sync dir" then . else "<other>" end)
+             }) else [] end)}
+          ' "$RUNNER_TEMP/config-status-982-final.json"
           jq -e '(type == "object" or type == "array") and length == 0' "$RUNNER_TEMP/config-status-982-final.json" >/dev/null
           echo 'PHASE=STRICT_COLLECTION_VERIFY'
           ddev exec env AGENCY_CONFIG_LANGUAGE_COLLECTION_MODE=VERIFY \

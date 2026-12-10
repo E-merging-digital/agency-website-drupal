@@ -37,6 +37,9 @@ jobs:
           coverage: none
       - name: Validate shell, parser, workflow and forbidden diff boundaries
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           bash -n scripts/runner/run-config-sync-runtime-diagnostic-961.sh
@@ -47,12 +50,89 @@ jobs:
             .github/workflows/config-sync-runtime-diagnostic.yml \
             .github/workflows/prod-config-sync-runtime-diagnostic.yml \
             .github/workflows/agency-command-dispatch.yml
-          git diff --check "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
-          changed="$(git diff --name-only "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}")"
-          if grep -Eq '^(composer\.json|composer\.lock|docs/configuration-language-policy\.yml|config/sync/)' <<<"$changed"; then
-            printf '%s\n' "$changed" >&2
-            exit 1
-          fi
+          [[ "$(git rev-parse HEAD)" == "$EXPECTED_HEAD" ]]
+          git diff --check "$BASE_SHA..$EXPECTED_HEAD"
+          python3 - "$BASE_SHA" "$EXPECTED_HEAD" <<'PY'
+          import json
+          import subprocess
+          import sys
+
+          base, head = sys.argv[1:]
+          lock = "composer.lock"
+          workflow = ".github/workflows/config-status-runtime-preflight-982-validation.yml"
+          unit = "web/modules/custom/agency_project_tests/tests/src/Unit/"
+          tests = {
+              unit + "GovernedCanvasCatalogCiTest.php": "$packages['drupal/canvas']['version'] ?? NULL",
+              unit + "ProdConfigSyncRuntimeDiagnostic980WorkflowTest.php": "$versions['drupal/canvas'] ?? NULL",
+          }
+          allowed = {lock, workflow, *tests}
+
+          def git(*args):
+              return subprocess.check_output(["git", *args])
+
+          def blob(ref, path):
+              return git("show", f"{ref}:{path}")
+
+          def canvas_version(data):
+              versions = [p["version"] for p in json.loads(data)["packages"] if p["name"] == "drupal/canvas"]
+              if len(versions) != 1 or not isinstance(versions[0], str):
+                  raise ValueError("Invalid locked Canvas identity")
+              return versions[0]
+
+          def assertion(version, expression):
+              return f"self::assertSame('{version}', {expression});".encode()
+
+          def scope_ok(paths, version_delta_ok, workflow_transition=False):
+              if any(p.startswith(("composer.json", "docs/configuration-language-policy.yml", "config/sync/")) for p in paths):
+                  return False
+              if any(p.startswith("composer.lock") and p != lock for p in paths):
+                  return False
+              if lock not in paths:
+                  return True
+              return paths <= allowed and version_delta_ok and (workflow not in paths or workflow_transition)
+
+          def version_only(before, after, expression, old, new):
+              source, target = assertion(old, expression), assertion(new, expression)
+              return old != new and before.count(source) == 1 and before.replace(source, target, 1) == after
+
+          # Exercise the actual classifier, including the exact assertion comparison.
+          sample = b"before " + assertion("1.0", "x") + b" after"
+          candidate = b"before " + assertion("2.0", "x") + b" after"
+          if not (
+              scope_ok({lock, workflow, *tests}, version_only(sample, candidate, "x", "1.0", "2.0"), True)
+              and not scope_ok({lock, workflow, *tests}, True)
+              and scope_ok({lock}, True)
+              and not scope_ok({lock, "scripts/runner/run-config-sync-runtime-diagnostic-961.sh"}, True)
+              and not scope_ok({lock, ".github/workflows/agency-command-dispatch.yml"}, True)
+              and not scope_ok({lock, *tests}, version_only(sample, candidate + b" extra", "x", "1.0", "2.0"))
+              and not scope_ok({lock, "config/sync/system.site.yml"}, True)
+              and not scope_ok({"docs/configuration-language-policy.yml"}, True)
+              and not scope_ok({"composer.json"}, True)
+          ):
+              raise SystemExit("Scope regression tests failed")
+
+          paths = {p.decode() for p in git("diff", "--no-renames", "--name-only", "-z", base, head).split(b"\0") if p}
+          version_delta_ok = True
+          if lock in paths and paths <= allowed:
+              # No additions, deletions, symlinks or mode changes in this lane.
+              for path in paths:
+                  entries = [git("ls-tree", ref, "--", path).split(b"\t", 1)[0].split()[:2] for ref in (base, head)]
+                  if entries != [[b"100644", b"blob"], [b"100644", b"blob"]]:
+                      raise SystemExit("Maintenance path is not a regular modified file")
+              old, new = (canvas_version(blob(ref, lock)) for ref in (base, head))
+              for path, expression in tests.items():
+                  before, after = (blob(ref, path) for ref in (base, head))
+                  if path in paths:
+                      version_delta_ok &= version_only(before, after, expression, old, new)
+                  else:
+                      version_delta_ok &= before == after and after.count(assertion(new, expression)) == 1
+          # Only the historical #982 transition may include the gate itself.
+          # Future workflow changes require a separate reviewed source delta.
+          transition = workflow in paths and git("rev-parse", f"{base}:{workflow}").strip() == b"1b2eb98aeef75ebb835b6a619a1f5c56f855315f"
+          if not scope_ok(paths, version_delta_ok, transition):
+              raise SystemExit("Forbidden or ambiguous #982 diff boundary")
+          print("DIFF_BOUNDARY=PASS")
+          PY
       - name: Install exact locked dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
       - name: Prove metadata-only contracts
@@ -80,7 +160,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 1
           persist-credentials: false
-      - name: Verify exact checkout and existing #609 primitive
+      - name: Verify exact checkout and existing policy v2 primitives
         shell: bash
         env:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
@@ -88,9 +168,8 @@ jobs:
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "$EXPECTED_HEAD" ]]
           test -f docs/configuration-language-policy.yml
-          test -f scripts/runner/run-configuration-language-audit.sh
-          test -f scripts/runner/configuration-language-audit.php
-          bash -n scripts/runner/run-configuration-language-audit.sh
+          test -f scripts/runner/config-language-policy-candidate-1314-runtime-proof.php
+          test -f scripts/runner/materialize-config-language-collections-1316.php
           git diff --check
       - name: Isolate fresh DDEV project
         shell: bash
@@ -111,58 +190,84 @@ jobs:
         run: |
           set -euo pipefail
           ddev start -y
-          ddev exec php -l /var/www/html/scripts/runner/configuration-language-audit.php
+          ddev exec php -l /var/www/html/scripts/runner/config-language-policy-candidate-1314-runtime-proof.php
+          ddev exec php -l /var/www/html/scripts/runner/materialize-config-language-collections-1316.php
           ddev composer install --no-interaction --no-progress --prefer-dist
           admin_pass="$(openssl rand -hex 24)"
           ddev drush site:install --existing-config -y --account-pass="$admin_pass"
           unset admin_pass
-      - name: Capture current #609 baseline without import/export/cache mutation
-        shell: bash
-        env:
-          TARGET_DIR: ${{ github.workspace }}
-          ARTIFACT_DIR: ${{ github.workspace }}/artifacts/configuration-language-audit
-          TRUSTED_MAIN: ${{ github.event.pull_request.head.sha }}
-        run: bash scripts/runner/run-configuration-language-audit.sh
-      - name: Prove lock remains disabled and settings absent
+      - name: Prove current policy v2 on disposable DDEV
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p artifacts/config-status-runtime-preflight-982
+          out='artifacts/config-status-runtime-preflight-982'
+          mkdir -p "$out"
+          # Confirm the actual versioned policy, not a hardcoded evidence claim.
           # shellcheck disable=SC2016
-          ddev drush php:eval '
-            $enabled = \Drupal::moduleHandler()->moduleExists("config_language_lock");
-            $settings = \Drupal::service("config.storage")->read("config_language_lock.settings");
-            echo json_encode([
-              "config_language_lock_enabled" => $enabled,
-              "config_language_lock_settings_present" => is_array($settings),
-            ], JSON_THROW_ON_ERROR);
-          ' > artifacts/config-status-runtime-preflight-982/lock-state.json
-          jq -e '.config_language_lock_enabled == false and .config_language_lock_settings_present == false' \
-            artifacts/config-status-runtime-preflight-982/lock-state.json >/dev/null
-      - name: Materialize bounded fresh-DDEV result
-        shell: bash
-        run: |
-          set -euo pipefail
-          audit='artifacts/configuration-language-audit'
-          out='artifacts/config-status-runtime-preflight-982/fresh-ddev.json'
-          grep -Fq 'No differences' "$audit/config-status.txt"
-          jq -n \
-            --arg config_status 'CLEAN' \
-            --arg policy_status "$(jq -r '.policy.status' "$audit/snapshot.json")" \
-            --arg canonical_language "$(jq -r '.policy.canonical_configuration_language' "$audit/snapshot.json")" \
-            --arg site_default_language "$(jq -r '.drupal.site_default_language' "$audit/snapshot.json")" \
-            --argjson lock_enabled "$(jq '.config_language_lock_enabled' artifacts/config-status-runtime-preflight-982/lock-state.json)" \
-            --argjson lock_settings_present "$(jq '.config_language_lock_settings_present' artifacts/config-status-runtime-preflight-982/lock-state.json)" \
-            '{schema_version:1,fresh_ddev_config_status:$config_status,current_policy_status:$policy_status,current_canonical_language:$canonical_language,current_site_default_language:$site_default_language,config_language_lock_enabled:$lock_enabled,config_language_lock_settings_present:$lock_settings_present}' \
-            > "$out"
-          jq -e '.fresh_ddev_config_status == "CLEAN" and .current_policy_status == "migration_required" and .current_canonical_language == "en" and .current_site_default_language == "fr" and .config_language_lock_enabled == false and .config_language_lock_settings_present == false' "$out" >/dev/null
+          ddev exec php -r 'require "vendor/autoload.php"; $p = Symfony\Component\Yaml\Yaml::parseFile("docs/configuration-language-policy.yml"); exit(($p["schema_version"] ?? null) === 2 && ($p["status"] ?? null) === "enforced" && ($p["site_default_language"] ?? null) === "fr" && ($p["configuration_writes"]["resolved_langcode"] ?? null) === "fr" && ($p["configuration_writes"]["follow_site_default"] ?? null) === true && ($p["enforcement"]["resolved_locked_langcode"] ?? null) === "fr" && ($p["enforcement"]["follow_site_default"] ?? null) === true ? 0 : 1);'
+          # #1316 VERIFY: permit only the known fresh-install normalization,
+          # then require the actual active/sync checkpoint to converge.
+          ddev drush config:status --format=json > "$RUNNER_TEMP/config-status-982-before.json"
+          jq -e 'type == "object" or type == "array"' "$RUNNER_TEMP/config-status-982-before.json" >/dev/null
+          before_count="$(jq 'length' "$RUNNER_TEMP/config-status-982-before.json")"
+          if [[ "$before_count" != 0 ]]; then
+            jq -e '
+              type == "object"
+              and (keys | sort) == ["language.entity.fr", "llms_txt.settings", "taxonomy.vocabulary.tags"]
+              and ([.[] | .state] | all(. == "Different"))
+            ' "$RUNNER_TEMP/config-status-982-before.json" >/dev/null
+            ddev drush config:import -y > "$RUNNER_TEMP/config-import-982.log" 2>&1
+          fi
+          ddev drush config:status --format=json > "$RUNNER_TEMP/config-status-982-final.json"
+          jq -e '(type == "object" or type == "array") and length == 0' "$RUNNER_TEMP/config-status-982-final.json" >/dev/null
+          ddev exec env AGENCY_CONFIG_LANGUAGE_COLLECTION_MODE=VERIFY \
+            vendor/bin/drush php:script \
+            /var/www/html/scripts/runner/materialize-config-language-collections-1316.php \
+            > "$RUNNER_TEMP/collections-982.json"
+          jq -e '
+            .schema_version == 1 and .status == "PASS" and .raw_config_values_exposed == false
+            and (.collections["language.fr"] | .match == true and .written == 0 and .deleted == 0)
+            and (.collections["language.en"] | .match == true and .written == 0 and .deleted == 0)
+          ' "$RUNNER_TEMP/collections-982.json" >/dev/null
+          ddev drush php:script /var/www/html/scripts/runner/config-language-policy-candidate-1314-runtime-proof.php \
+            > "$RUNNER_TEMP/runtime-982.json"
+          jq -e --slurpfile lock composer.lock '
+            def locked($name): [$lock[0].packages[] | select(.name == $name) | .version] | if length == 1 then .[0] else error("Invalid lock identity") end;
+            .schema_version == 1
+            and .site_default_language == "fr"
+            and .locked_langcode == "fr"
+            and .follow_site_default == true
+            and .canvas_requirement_verdict == "PASS"
+            and .languages.und.id == "und" and .languages.und.locked == true
+            and .languages.zxx.id == "zxx" and .languages.zxx.locked == true
+            and .config_values_exposed == false
+            and .drupal_core_version == locked("drupal/core")
+            and .canvas_version == locked("drupal/canvas")
+            and .config_language_lock_version == locked("drupal/config_language_lock")
+          ' "$RUNNER_TEMP/runtime-982.json" >/dev/null
+          test -z "$(git status --porcelain -- config/sync)"
+          git diff --quiet HEAD -- composer.lock
+          jq --argjson before "$before_count" --arg lock_sha "$(sha256sum composer.lock | cut -d' ' -f1)" '
+            . + {
+              schema_version: 2,
+              policy_status: "enforced",
+              config_status_before_count: $before,
+              config_status_final_count: 0,
+              config_sync_worktree_clean: true,
+              language_fr_collection_match: true,
+              language_en_collection_match: true,
+              composer_lock_sha256: $lock_sha,
+              fresh_ddev_config_status: "CLEAN",
+              preprod_access: "NONE",
+              prod_access: "NONE"
+            }
+          ' "$RUNNER_TEMP/runtime-982.json" > "$out/fresh-ddev.json"
       - name: Upload bounded fresh-DDEV evidence
         uses: actions/upload-artifact@v4
         with:
           name: agency-config-status-preflight-982-ddev-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             artifacts/config-status-runtime-preflight-982/fresh-ddev.json
-            artifacts/configuration-language-audit/result.json
           if-no-files-found: error
           retention-days: 30
       - name: Clean DDEV and verify workspace

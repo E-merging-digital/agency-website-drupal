@@ -204,7 +204,7 @@ jobs:
           mkdir -p "$out"
           # Confirm the actual versioned policy, not a hardcoded evidence claim.
           # shellcheck disable=SC2016
-          ddev exec php -r 'require "vendor/autoload.php"; $p = Symfony\Component\Yaml\Yaml::parseFile("docs/configuration-language-policy.yml"); exit(($p["schema_version"] ?? null) === 2 && ($p["status"] ?? null) === "enforced" && ($p["site_default_language"] ?? null) === "fr" && ($p["configuration_writes"]["resolved_langcode"] ?? null) === "fr" && ($p["configuration_writes"]["follow_site_default"] ?? null) === true && ($p["enforcement"]["resolved_locked_langcode"] ?? null) === "fr" && ($p["enforcement"]["follow_site_default"] ?? null) === true ? 0 : 1);'
+          ddev exec --raw -- php -r 'require "vendor/autoload.php"; $p = Symfony\Component\Yaml\Yaml::parseFile("docs/configuration-language-policy.yml"); exit(($p["schema_version"] ?? null) === 2 && ($p["status"] ?? null) === "enforced" && ($p["site_default_language"] ?? null) === "fr" && ($p["configuration_writes"]["resolved_langcode"] ?? null) === "fr" && ($p["configuration_writes"]["follow_site_default"] ?? null) === true && ($p["enforcement"]["resolved_locked_langcode"] ?? null) === "fr" && ($p["enforcement"]["follow_site_default"] ?? null) === true ? 0 : 1);'
           # #1316 VERIFY: permit only the known fresh-install normalization,
           # then require the actual active/sync checkpoint to converge.
           ddev drush config:status --format=json > "$RUNNER_TEMP/config-status-982-before.json"

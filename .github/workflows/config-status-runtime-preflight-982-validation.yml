@@ -291,6 +291,37 @@ jobs:
                       echo "TEASER_NATIVE_DIFF=" . $key . "\n";
                     }
                   }
+                  // Report only a classification and public dependency identifiers.
+                  $old = $expected["dependencies"] ?? null;
+                  $new = $saved["dependencies"] ?? null;
+                  if (is_array($old) && is_array($new)) {
+                    $probe = $expected;
+                    if (isset($probe["dependencies"]["module"]) && is_array($probe["dependencies"]["module"])) {
+                      $probe["dependencies"]["module"] = array_values(array_filter($probe["dependencies"]["module"], static fn ($value) => $value !== "user"));
+                      echo "TEASER_USER_REMOVAL_ONLY=" . ($saved === $probe ? "YES" : "NO") . "\n";
+                    }
+                    foreach (["config", "module", "theme", "content", "enforced"] as $type) {
+                      $before = $old[$type] ?? [];
+                      $after = $new[$type] ?? [];
+                      if (!is_array($before) || !is_array($after) || !array_is_list($before) || !array_is_list($after) || count($before) > 50 || count($after) > 50) {
+                        echo "TEASER_DEPENDENCY_SHAPE=" . $type . "\n";
+                        continue;
+                      }
+                      if (array_filter(array_merge($before, $after), static fn ($value) => !is_string($value) || !preg_match("/\A[A-Za-z0-9_.-]{1,150}\z/", $value))) {
+                        echo "TEASER_DEPENDENCY_SHAPE=" . $type . "\n";
+                        continue;
+                      }
+                      foreach (array_diff($before, $after) as $name) {
+                        echo "TEASER_DEPENDENCY_REMOVED=" . $type . ":" . $name . "\n";
+                      }
+                      foreach (array_diff($after, $before) as $name) {
+                        echo "TEASER_DEPENDENCY_ADDED=" . $type . ":" . $name . "\n";
+                      }
+                      if ($before !== $after && array_diff($before, $after) === [] && array_diff($after, $before) === []) {
+                        echo "TEASER_DEPENDENCY_ORDER_OR_DUPLICATE=" . $type . "\n";
+                      }
+                    }
+                  }
                   throw new \RuntimeException("Native display save differs from admitted configuration");
                 }
                 $directory = sys_get_temp_dir() . "/agency-982-" . bin2hex(random_bytes(12));
@@ -314,6 +345,7 @@ jobs:
                 echo "TEASER_NATIVE_SAVE_EXPORT=PASS\n";
               ' > "$RUNNER_TEMP/teaser-native-proof-982.log" 2>&1; then
                 grep -E '^TEASER_NATIVE_DIFF=(dependencies|hidden|content|langcode)$' "$RUNNER_TEMP/teaser-native-proof-982.log" || true
+                grep -E '^TEASER_USER_REMOVAL_ONLY=(YES|NO)$|^TEASER_DEPENDENCY_(SHAPE|ORDER_OR_DUPLICATE)=(config|module|theme|content|enforced)$|^TEASER_DEPENDENCY_(REMOVED|ADDED)=(config|module|theme|content):[A-Za-z0-9_.-]{1,150}$' "$RUNNER_TEMP/teaser-native-proof-982.log" | head -n 30 || true
                 echo 'TEASER_NATIVE_SAVE_EXPORT=FAIL' >&2
                 exit 1
               fi

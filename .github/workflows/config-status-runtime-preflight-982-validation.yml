@@ -150,6 +150,10 @@ jobs:
           )
           # #1496: admit only the reviewed Drupal 11.5.0 transition.
           core_115_delta = {
+              'config/sync/core.entity_view_display.user.user.compact.yml': (b'100644 blob d9fab678513207155e9944aab00fd10a778f6faf', b'100644 blob 3ed81e989a96846c42413eeffcd33b94da6d6890'),
+              'config/sync/core.entity_view_display.user.user.default.yml': (b'100644 blob 3432afef402651e5659bc3f5de7ba0b67dca7505', b'100644 blob 0ca93c4394dcb5776a77d02a53a119ee0b193059'),
+              'config/sync/editor.editor.basic_html.yml': (b'100644 blob 0a60a2a16e1de3e8ca420b9f3bc9e7de582c52ff', b'100644 blob 0ae8d822133f5c65976a2c32061d7de0892d1a46'),
+              'web/themes/custom/emerging_digital/emerging_digital.theme': (b'100644 blob 94917138d21ce248916264269f720049848c96fa', b'100644 blob 47b40f7877d8a63df5f4c4046743a487bd07bc88'),
               'composer.json': (b'100644 blob 02e245f13b9d4eb7ccfacd66344d10f1bda413ae', b'100644 blob ce4f2df55f8755ac538668bc91f38680adbc88eb'),
               'composer.lock': (b'100644 blob de3226398f8b1e11ff2caac8fccf4bf6e6162ea8', b'100644 blob ad751dd41014de6ffd5e2fbe3177d297e4bcdd44'),
               'web/modules/custom/agency_content_seed/agency_content_seed.post_update.php': (b'100644 blob b8833d1ecfaa3a12c520ffc2f2e19af79700b9be', b'100644 blob 6a8a534f1d3d818f952995b2c7a4aeee1bd19c90'),

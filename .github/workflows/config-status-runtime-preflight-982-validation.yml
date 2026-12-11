@@ -150,6 +150,12 @@ jobs:
           )
           # #1496: admit only the reviewed Drupal 11.5.0 transition.
           core_115_delta = {
+              'web/modules/custom/agency_project_tests/tests/src/Kernel/GovernedEditorialPublicationKernelTest.php': (b'100644 blob 6a891c4466655c325c0803a7716fad421766a7a6', b'100644 blob 35d7c12759cd7491457ab9f40100d867c441bdc7'),
+              'web/modules/custom/agency_project_tests/tests/src/Kernel/GovernedEditorialPreprodCandidateKernelTest.php': (b'100644 blob b7e0c788d2987c0393e0da2bc00788926c792e6e', b'100644 blob 689e2285f3c8aa2395d272cfd6399b85f083b466'),
+              'web/modules/custom/agency_project_tests/tests/src/Kernel/GovernedEditorialPathautoKernelTest.php': (b'100644 blob 031fcdb8859b6ecdbb62dd3b7444959d04312b16', b'100644 blob bcc83d1870e045d386500a38ca246067361d0299'),
+              'web/modules/custom/agency_project_tests/tests/src/Kernel/EditorialPromotionKernelTest.php': (b'100644 blob 67047fe4c2f3c835b7da4dced6b03c9dfb5df97a', b'100644 blob aaed6e338e8c24b0ea80c02f1642f4534c040155'),
+              'web/modules/custom/agency_project_tests/tests/src/Functional/HomepageRenderTest.php': (b'100644 blob 02ac4cadf0ed3fc9e2608f074492be640e190ee1', b'100644 blob e9d7b327c503d1a8718e69ee1fc136423a7b6169'),
+              'web/modules/custom/agency_project_tests/tests/src/Functional/ChatbotMvpTest.php': (b'100644 blob 02127970122c27cfa53ec4b986d44bb033ed62fe', b'100644 blob 4673cce5999094cd2d373017573437494b0cee33'),
               'config/sync/core.entity_view_display.user.user.compact.yml': (b'100644 blob d9fab678513207155e9944aab00fd10a778f6faf', b'100644 blob 3ed81e989a96846c42413eeffcd33b94da6d6890'),
               'config/sync/core.entity_view_display.user.user.default.yml': (b'100644 blob 3432afef402651e5659bc3f5de7ba0b67dca7505', b'100644 blob 0ca93c4394dcb5776a77d02a53a119ee0b193059'),
               'config/sync/editor.editor.basic_html.yml': (b'100644 blob 0a60a2a16e1de3e8ca420b9f3bc9e7de582c52ff', b'100644 blob 0ae8d822133f5c65976a2c32061d7de0892d1a46'),
@@ -158,7 +164,7 @@ jobs:
               'composer.lock': (b'100644 blob de3226398f8b1e11ff2caac8fccf4bf6e6162ea8', b'100644 blob ad751dd41014de6ffd5e2fbe3177d297e4bcdd44'),
               'web/modules/custom/agency_content_seed/agency_content_seed.post_update.php': (b'100644 blob b8833d1ecfaa3a12c520ffc2f2e19af79700b9be', b'100644 blob 6a8a534f1d3d818f952995b2c7a4aeee1bd19c90'),
               'web/modules/custom/agency_operations/tests/src/Unit/CockpitPlanReceiptReaderTest.php': (b'100644 blob 81635a83ece578186057bfa4a632d419c1434d2e', b'100644 blob 12f60b987c58cddec8321efe46b7f24e0f3764f6'),
-              'web/modules/custom/agency_project_tests/tests/src/Functional/BlogViewTest.php': (b'100644 blob a7b21c9bf6e26fcc3a37ef6c0e971960e03b41aa', b'100644 blob 9618988b278236c5d9098a2f19ccff01dd7c1e42'),
+              'web/modules/custom/agency_project_tests/tests/src/Functional/BlogViewTest.php': (b'100644 blob a7b21c9bf6e26fcc3a37ef6c0e971960e03b41aa', b'100644 blob a94a4af42ab36fccd7fc94266c85799cf68180b5'),
               'web/modules/custom/agency_project_tests/tests/src/Kernel/Drupal2027PreprodCandidateKernelTest.php': (b'100644 blob a92947715dcc3c5cb23e88c01cd23a88bb07d680', b'100644 blob 86e596b4ff36402ebe88ba3c02ca485d4bf27412'),
               'web/modules/custom/agency_project_tests/tests/src/Unit/AgencyCommandDispatchWorkflowTest.php': (b'100644 blob 41cee70d3026cec461e0775d4b769677a62d6a0f', b'100644 blob 25f910d467b7713fa4159331c754d516e328a609'),
               'web/modules/custom/agency_project_tests/tests/src/Unit/CanvasAiProviderPhpTransport1375Test.php': (b'100644 blob cdd499a0afd4295f4f1a46ffb32bd73ccb70f2ff', b'100644 blob 6261a84fea14b70bf805d633cf2e147cb93aadbc'),

@@ -99,7 +99,14 @@ final class BlogViewTest extends BrowserTestBase {
    * Renders the same native image inline in three languages and in the listing.
    */
   public function testChroniqueImagePlacement(): void {
-    $this->container->get('module_installer')->install(['language', 'content_translation', 'image', 'text', 'block']);
+    $this->container->get('module_installer')->install([
+      'language',
+      'content_translation',
+      'image',
+      'text',
+      'text_with_summary',
+      'block',
+    ]);
     $this->container = \Drupal::getContainer();
     $this->container->get('theme_installer')->install(['emerging_digital']);
     $this->config('system.theme')->set('default', 'emerging_digital')->save();

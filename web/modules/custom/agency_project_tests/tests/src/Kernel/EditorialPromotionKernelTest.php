@@ -35,6 +35,7 @@ final class EditorialPromotionKernelTest extends KernelTestBase {
     'user',
     'field',
     'text',
+    'text_with_summary',
     'filter',
     'node',
     'taxonomy',

@@ -36,6 +36,7 @@ final class GovernedEditorialPathautoKernelTest extends KernelTestBase {
     'user',
     'field',
     'text',
+    'filter',
     'node',
     'taxonomy',
     'language',
@@ -54,6 +55,7 @@ final class GovernedEditorialPathautoKernelTest extends KernelTestBase {
     $this->installEntitySchema('taxonomy_term');
     $this->installEntitySchema('path_alias');
     $this->installSchema('node', ['node_access']);
+    $this->installConfig(['filter']);
     $this->container->get('state')->set('router.path_roots', ['node']);
 
     foreach (['fr', 'en'] as $langcode) {

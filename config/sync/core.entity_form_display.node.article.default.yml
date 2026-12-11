@@ -6,8 +6,8 @@ dependencies:
     - field.field.node.article.ai_automator_status
     - field.field.node.article.body
     - field.field.node.article.field_blog_category
-    - field.field.node.article.field_feature_image
     - field.field.node.article.field_chronique_dialogue_image
+    - field.field.node.article.field_feature_image
     - field.field.node.article.field_sector
     - field.field.node.article.field_short_description
     - image.style.thumbnail
@@ -16,6 +16,7 @@ dependencies:
     - field_widget_actions
     - image
     - text
+    - text_with_summary
 id: node.article.default
 targetEntityType: node
 bundle: article

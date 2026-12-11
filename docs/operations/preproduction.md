@@ -238,6 +238,30 @@ The route:
 
 No `git clone` or `composer install` occurs on PREPROD.
 
+### Forward recovery after a failed deployment (#1440)
+
+Ordinary Drupal/Composer maintenance uses the existing protected PR and
+immutable release flow without an extra human reviewer, manual SSH diagnostic
+or new restoration exercise. Independent technical review is recorded as a
+GitHub COMMENT at the exact HEAD; no native self-approval is attempted.
+
+The existing detached worker holds its nonblocking deployment lock while it
+checks the active release identity against local terminal receipts. If the
+active release is from a failed post-switch deployment, the exact recorded
+previous release and backup must still exist, and the backup must be a
+nonempty regular gzip archive passing `gzip -t`. Before mutating an existing
+database, the worker verifies the fresh dump and records the recovery boundary
+in its request directory. The one historical #1496 failed run predates this
+record; its exact failed and preceding successful request receipts, timestamp,
+failure phase and matching dump identity are checked instead. Unrecognized or
+ambiguous state fails closed. An existing site's failed bootstrap never falls
+back to site installation.
+
+The evidence is limited to metadata and integrity markers; SQL never leaves
+the host. `PASS_GZIP_INTEGRITY` is **not** a tested restoration. No automatic
+database rollback or restoration is introduced. Existing isolation, health,
+browser, authorization and PROD gates remain unchanged.
+
 ## Governed same-artifact functional PROD promotion
 
 #812 introduces `.github/workflows/promote-production.yml`. It is intentionally

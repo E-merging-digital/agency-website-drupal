@@ -152,7 +152,20 @@ jobs:
           core_115_delta = {
               'composer.json': (b'100644 blob 02e245f13b9d4eb7ccfacd66344d10f1bda413ae', b'100644 blob ce4f2df55f8755ac538668bc91f38680adbc88eb'),
               'composer.lock': (b'100644 blob de3226398f8b1e11ff2caac8fccf4bf6e6162ea8', b'100644 blob ad751dd41014de6ffd5e2fbe3177d297e4bcdd44'),
-              'web/modules/custom/agency_project_tests/tests/src/Unit/ProdConfigSyncRuntimeDiagnostic980WorkflowTest.php': (b'100644 blob 8691188f1288ca7ac78931b8b241df8e6a8e17a1', b'100644 blob 785420843df3cce6020c2362c9ad2a999c7d4ab8'),
+              'web/modules/custom/agency_content_seed/agency_content_seed.post_update.php': (b'100644 blob b8833d1ecfaa3a12c520ffc2f2e19af79700b9be', b'100644 blob 6a8a534f1d3d818f952995b2c7a4aeee1bd19c90'),
+              'web/modules/custom/agency_operations/tests/src/Unit/CockpitPlanReceiptReaderTest.php': (b'100644 blob 81635a83ece578186057bfa4a632d419c1434d2e', b'100644 blob 12f60b987c58cddec8321efe46b7f24e0f3764f6'),
+              'web/modules/custom/agency_project_tests/tests/src/Functional/BlogViewTest.php': (b'100644 blob a7b21c9bf6e26fcc3a37ef6c0e971960e03b41aa', b'100644 blob 9618988b278236c5d9098a2f19ccff01dd7c1e42'),
+              'web/modules/custom/agency_project_tests/tests/src/Kernel/Drupal2027PreprodCandidateKernelTest.php': (b'100644 blob a92947715dcc3c5cb23e88c01cd23a88bb07d680', b'100644 blob 86e596b4ff36402ebe88ba3c02ca485d4bf27412'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/AgencyCommandDispatchWorkflowTest.php': (b'100644 blob 41cee70d3026cec461e0775d4b769677a62d6a0f', b'100644 blob 25f910d467b7713fa4159331c754d516e328a609'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/CanvasAiProviderPhpTransport1375Test.php': (b'100644 blob cdd499a0afd4295f4f1a46ffb32bd73ccb70f2ff', b'100644 blob 6261a84fea14b70bf805d633cf2e147cb93aadbc'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/DevelopmentSeedContractTest.php': (b'100644 blob 551205ae907d10448b778bdf4437190c2ad3ed38', b'100644 blob ce1f4ce260c36defc79fa90fe9f43aca1d15c59b'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/PreprodPhp85Migration1336WorkflowTest.php': (b'100644 blob f6ba9909b538b2ac62f4a6b864adc3eb8c9999e0', b'100644 blob 90f18da053f145d2838f0145bd0aac07fb5d464c'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/PreproductionRefresh940RecoveryTest.php': (b'100644 blob b84f5f686a8694c51f8bd58c84026438ffaa0b4a', b'100644 blob 1ba29503f402c3561b92cc9a05d81e240a6c1b60'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/PreproductionServerToServerDefectFixTest.php': (b'100644 blob bb9e90b08c49cb74b424f9053f0da244b888b515', b'100644 blob 2850efc0a5b60800c6164ceccdea2eeaddd6a542'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/ProdConfigSyncRuntimeDiagnostic980WorkflowTest.php': (b'100644 blob 8691188f1288ca7ac78931b8b241df8e6a8e17a1', b'100644 blob b6eec3b4b8e9ea1ac827e25c12c22d4f907c2861'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/ProductionPromotionSafetyTest.php': (b'100644 blob 36cb8f551caf914b4358c7b79589338fbbea3ee3', b'100644 blob 8ac3aa80c90c8258c57c383ef2ad1ec63b972c14'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/SelfHostedBrowserValidationWorkflowTest.php': (b'100644 blob d4bfa5212ee43456f554d5b5026475451d49652b', b'100644 blob 9d4bcdaf067a58a6a5fb1c739f299db2aac38421'),
+              'web/modules/custom/emerging_digital_chatbot/src/FutureAi/FutureAiOrchestrator.php': (b'100644 blob 7d964c813ac3a8907ee39c5c906a171ba9ef4f5a', b'100644 blob 2abb1d1c76c05fbccee76883f92cab157ae5e3c1'),
               'web/sites/default/default.settings.php': (b'100644 blob 5cc9e7c3c122141db875d04f0720eb76677aaa02', b'100644 blob 1da0ce1b6350a0bf4678c3620d8822942ac3e9c3'),
           }
           core_115_transition = (
@@ -230,7 +243,17 @@ jobs:
           ddev exec php -l /var/www/html/scripts/runner/materialize-config-language-collections-1316.php
           ddev composer install --no-interaction --no-progress --prefer-dist
           admin_pass="$(openssl rand -hex 24)"
-          ddev drush site:install --existing-config -y --account-pass="$admin_pass"
+          echo "::add-mask::$admin_pass"
+          core_version="$(jq -er '.packages[] | select(.name == "drupal/core") | .version' composer.lock)"
+          if [[ "$core_version" != 11.4.* ]]; then
+            # Standard now implements hook_install(), which rules out --existing-config.
+            ddev drush site:install standard -y --account-pass="$admin_pass"
+            site_uuid="$(ddev exec --raw -- php -r 'require "vendor/autoload.php"; echo Symfony\Component\Yaml\Yaml::parseFile("config/sync/system.site.yml")["uuid"];')"
+            [[ "$site_uuid" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]
+            ddev drush config:set system.site uuid "$site_uuid" -y > "$RUNNER_TEMP/config-uuid-982.log" 2>&1
+          else
+            ddev drush site:install --existing-config -y --account-pass="$admin_pass"
+          fi
           unset admin_pass
       - name: Prove current policy v2 on disposable DDEV
         shell: bash

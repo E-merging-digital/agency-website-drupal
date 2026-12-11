@@ -186,7 +186,25 @@ jobs:
                   for path, entries in core_115_delta.items()
               )
           )
-          if not core_115_transition and not scope_ok(paths, version_delta_ok, transition, teaser_delta_ok):
+          # #1496: exact native existing-site Drupal 11.5 body-field convergence.
+          core_115_upgrade_delta = {
+              'config/sync/core.entity_form_display.block_content.basic.default.yml': (b'100644 blob a34077f9b78ff07c5d66d8049ee779a6d1b285fb', b'100644 blob da6f742af05931dc5a50719710a6a3f116a38f63'),
+              'config/sync/core.entity_form_display.node.article.default.yml': (b'100644 blob ecbaf3ef718bf240931c24aa37b659bb7b9aa090', b'100644 blob 139ecc3ccf29a0a537d09f7ed2370a3257edb4bb'),
+              'config/sync/core.extension.yml': (b'100644 blob c2c57dcd3da13d0a81898eb9e7ba04eea050ef95', b'100644 blob 79efe10cfacdd1b05b6882670fc6453468a67059'),
+              'config/sync/field.field.block_content.basic.body.yml': (b'100644 blob ecb214e8011c2bc593889dd38f4e30c87c7e3e6a', b'100644 blob 3c8add78bec957dc8bbafebe4f8646171f78fe99'),
+              'config/sync/field.field.node.article.body.yml': (b'100644 blob 222f4a24e373f96e07e4e4f4b9fd7690462962dd', b'100644 blob 3e45ae2c3c8393dad089d8f98de4d0087808fd21'),
+              'config/sync/field.storage.block_content.body.yml': (b'100644 blob ae2800661fb2f60839e4a1f913216387e4dd231c', b'100644 blob 73294e12724da39460d6f5496c901165af50df1a'),
+              'config/sync/field.storage.node.body.yml': (b'100644 blob 5228c0ae7a85b1dc31cb20ca03c308fdafd5c5b8', b'100644 blob 791602383e896dcc91cbeb84ef6b0139a5a1557b'),
+          }
+          core_115_upgrade_transition = (
+              paths == {*core_115_upgrade_delta, workflow}
+              and git('ls-tree', base, '--', workflow).split(b'\t', 1)[0] == b'100644 blob 60c6e1e82bc1b82518e7180f8777fd9bac50b473'
+              and all(
+                  tuple(git('ls-tree', ref, '--', path).split(b'\t', 1)[0] for ref in (base, head)) == entries
+                  for path, entries in core_115_upgrade_delta.items()
+              )
+          )
+          if not core_115_transition and not core_115_upgrade_transition and not scope_ok(paths, version_delta_ok, transition, teaser_delta_ok):
               raise SystemExit("Forbidden or ambiguous #982 diff boundary")
           print("DIFF_BOUNDARY=PASS")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:

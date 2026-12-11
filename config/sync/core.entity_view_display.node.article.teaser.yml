@@ -4,8 +4,10 @@ status: true
 dependencies:
   config:
     - core.entity_view_mode.node.teaser
+    - field.field.node.article.ai_automator_status
     - field.field.node.article.body
     - field.field.node.article.field_blog_category
+    - field.field.node.article.field_chronique_dialogue_image
     - field.field.node.article.field_feature_image
     - field.field.node.article.field_sector
     - field.field.node.article.field_short_description
@@ -52,9 +54,9 @@ content:
     weight: 100
     region: content
 hidden:
-  field_chronique_dialogue_image: true
   ai_automator_status: true
   body: true
+  field_chronique_dialogue_image: true
   field_sector: true
   langcode: true
   search_api_excerpt: true

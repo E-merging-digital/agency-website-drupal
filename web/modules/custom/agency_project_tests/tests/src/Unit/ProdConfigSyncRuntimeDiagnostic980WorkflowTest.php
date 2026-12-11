@@ -566,7 +566,7 @@ final class ProdConfigSyncRuntimeDiagnostic980WorkflowTest extends TestCase {
       }
     }
     self::assertSame('1.0.2', $versions['drupal/config_language_lock'] ?? NULL);
-    self::assertSame('1.13.0', $versions['drupal/canvas'] ?? NULL);
+    self::assertSame('1.14.1', $versions['drupal/canvas'] ?? NULL);
     self::assertSame('11.4.14', $versions['drupal/core'] ?? NULL);
 
     $requirements = $this->source(

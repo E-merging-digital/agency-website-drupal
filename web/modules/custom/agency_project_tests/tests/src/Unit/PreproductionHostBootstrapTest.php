@@ -175,6 +175,41 @@ NGINX;
   }
 
   /**
+   * Recovery and fresh backup checks precede any Drupal state mutation.
+   */
+  public function testCandidateDeployVerifiesRecoveryBeforeMutation(): void {
+    $root = dirname(DRUPAL_ROOT);
+    $deploy = (string) file_get_contents(
+      $root . '/scripts/preproduction/deploy-candidate.sh',
+    );
+    $lock = strpos($deploy, 'flock -n 9 || fail');
+    $recovery = strpos($deploy, '  verify_recovery_boundary');
+    $dump = strpos($deploy, 'vendor/bin/drush sql:dump --gzip');
+    $integrity = strpos($deploy, '  verify_backup "$backup_stem"');
+    $maintenance = strpos(
+      $deploy,
+      'vendor/bin/drush state:set system.maintenance_mode 1',
+    );
+    foreach ([$lock, $recovery, $dump, $integrity, $maintenance] as $position) {
+      self::assertNotFalse($position);
+    }
+    self::assertTrue($lock < $recovery);
+    self::assertTrue($recovery < $dump);
+    self::assertTrue($dump < $integrity);
+    self::assertTrue($integrity < $maintenance);
+    foreach ([
+      'gzip -t -- "$file"',
+      'Recovery backup missing or ambiguous.',
+      'recovery-boundary.env',
+      'No matching terminal deployment evidence for active release.',
+      'Existing PREPROD database did not bootstrap; refusing site installation.',
+      'PREPROD_RECOVERY_RESTORE_TEST=NOT_PERFORMED',
+    ] as $required) {
+      self::assertStringContainsString($required, $deploy);
+    }
+  }
+
+  /**
    * PREPROD reconciles special languages after CIM and before its split.
    */
   public function testCandidateDeployReconcilesSpecialLanguagesAfterCim(): void {

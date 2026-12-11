@@ -93,6 +93,151 @@ reconcile_settings() {
   log "Shared PREPROD settings converged from the exact candidate template."
 }
 
+# Recovery evidence is local to the existing detached worker and its lock.
+# No SQL contents or credentials are returned to GitHub.
+receipt_field() {
+  local key="$1" file="$2"
+  [[ -f "$file" && ! -L "$file" ]] || return 1
+  awk -v key="$key" '
+    index($0, key "=") == 1 { value=substr($0, length(key)+2); count++ }
+    END { if (count != 1 || value == "") exit 1; print value }
+  ' "$file"
+}
+
+valid_release() {
+  local release="$1" name
+  name="$(basename "$release")"
+  [[ "$release" == "$RELEASES_DIR/$name" &&
+    "$name" =~ ^[0-9]{14}-[0-9a-f]{12}$ &&
+    -d "$release" && ! -L "$release" &&
+    -x "$release/vendor/bin/drush" ]]
+}
+
+verify_backup() {
+  local stem="$1" file
+  local -a backups=()
+  [[ "$stem" =~ ^db-[0-9]{14}-[0-9a-f]{12}\.sql$ ]] ||
+    fail "Invalid recovery backup identity."
+  for file in "$BACKUPS_DIR/$stem.gz" "$BACKUPS_DIR/$stem.gz.gz"; do
+    if [[ -e "$file" || -L "$file" ]]; then
+      backups+=("$file")
+    fi
+  done
+  [[ "${#backups[@]}" -eq 1 ]] || fail "Recovery backup missing or ambiguous."
+  file="${backups[0]}"
+  [[ -f "$file" && ! -L "$file" && -s "$file" ]] ||
+    fail "Recovery backup is not a nonempty regular file."
+  gzip -t -- "$file" || fail "Recovery backup gzip integrity failed."
+}
+
+verify_terminal_receipt() {
+  local job="$1" sha="$2" outcome="$3" request_id artifact
+  request_id="$(basename "$job")"
+  [[ "$job" == "$SHARED_DIR/deploy-jobs/$request_id" &&
+    "$request_id" =~ ^run-[0-9]+-[0-9]+-[0-9a-f]{40}$ &&
+    "$request_id" == *"-$sha" && -d "$job" && ! -L "$job" ]] ||
+    fail "Invalid previous deployment request identity."
+  artifact="$(receipt_field expected_artifact_sha256 "$job/request.env")" ||
+    fail "Previous deployment request metadata unavailable."
+  [[ "$artifact" =~ ^[0-9a-f]{64}$ &&
+    "$(receipt_field request_id "$job/request.env")" == "$request_id" &&
+    "$(receipt_field expected_sha "$job/request.env")" == "$sha" &&
+    "$(receipt_field request_id "$job/result.env")" == "$request_id" &&
+    "$(receipt_field expected_sha "$job/result.env")" == "$sha" &&
+    "$(receipt_field expected_artifact_sha256 "$job/result.env")" == "$artifact" &&
+    "$(receipt_field outcome "$job/result.env")" == "$outcome" ]] ||
+    fail "Previous deployment terminal receipt mismatch."
+  if [[ "$outcome" == SUCCESS ]]; then
+    [[ "$(receipt_field exit_code "$job/result.env")" == 0 &&
+      "$(receipt_field candidate_sha "$job/deployment-evidence.env")" == "$sha" &&
+      "$(receipt_field artifact_sha256 "$job/deployment-evidence.env")" == "$artifact" ]] ||
+      fail "Previous successful deployment evidence mismatch."
+  fi
+}
+
+verify_recovery_boundary() {
+  local active_name prefix job sha outcome previous stem record started finished
+  local -a matches=()
+  valid_release "$ACTIVE_RELEASE" || fail "Active PREPROD release identity invalid."
+  active_name="$(basename "$ACTIVE_RELEASE")"
+  prefix="${active_name#*-}"
+  for job in "$SHARED_DIR"/deploy-jobs/run-*-"$prefix"*; do
+    [[ -d "$job" && ! -L "$job" ]] || continue
+    for record in "$job/deployment-evidence.env" "$job/recovery-boundary.env"; do
+      if [[ "$(receipt_field release_path "$record" || true)" == "$ACTIVE_RELEASE" ]]; then
+        matches+=("$job")
+        break
+      fi
+    done
+  done
+  [[ "${#matches[@]}" -le 1 ]] || fail "Ambiguous active deployment receipts."
+  if [[ "${#matches[@]}" -eq 1 ]]; then
+    job="${matches[0]}"
+    sha="${job##*-}"
+    outcome="$(receipt_field outcome "$job/result.env")" ||
+      fail "Active deployment has no terminal receipt."
+    case "$outcome" in
+      SUCCESS)
+        verify_terminal_receipt "$job" "$sha" SUCCESS
+        [[ "$(receipt_field release_path "$job/deployment-evidence.env")" == "$ACTIVE_RELEASE" ]] ||
+          fail "Successful deployment release mismatch."
+        log "PREPROD_RECOVERY_BOUNDARY=NOT_REQUIRED_SUCCESSFUL_BASELINE"
+        return
+        ;;
+      FAILURE)
+        verify_terminal_receipt "$job" "$sha" FAILURE
+        record="$job/recovery-boundary.env"
+        [[ "$(receipt_field release_path "$record")" == "$ACTIVE_RELEASE" &&
+          "$(receipt_field candidate_sha "$record")" == "$sha" ]] ||
+          fail "Failed deployment recovery identity mismatch."
+        previous="$(receipt_field previous_release "$record")" ||
+          fail "Previous release evidence missing."
+        stem="$(receipt_field backup_stem "$record")" ||
+          fail "Previous backup evidence missing."
+        ;;
+      *) fail "Active deployment outcome does not permit forward recovery." ;;
+    esac
+  elif [[ "$prefix" == '5e7450662911' ]]; then
+    # One exact pre-receipt incident: #1496, terminal run 48800956235.
+    # No generic timestamp-only recovery of historical failures is permitted.
+    job="$SHARED_DIR/deploy-jobs/run-48800956235-1-5e745066291140f096dce40209cef5d5f548428d"
+    verify_terminal_receipt "$job" '5e745066291140f096dce40209cef5d5f548428d' FAILURE
+    [[ -f "$job/output.log" && ! -L "$job/output.log" ]] ||
+      fail "Historical failure evidence unavailable."
+    grep -Fxq '[preprod-deploy] Create pre-deploy database backup.' "$job/output.log" &&
+      grep -Fxq '[preprod-deploy] Switch current to the verified candidate release.' "$job/output.log" &&
+      grep -Fxq '[preprod-deploy] Deployment failed at line 196 (exit 1).' "$job/output.log" ||
+      fail "Historical failure phase differs from #1496."
+    started="$(date -u -d "$(receipt_field launched_at "$job/request.env")" '+%Y%m%d%H%M%S')" ||
+      fail "Historical launch timestamp unavailable."
+    finished="$(date -u -d "$(receipt_field finished_at "$job/result.env")" '+%Y%m%d%H%M%S')" ||
+      fail "Historical finish timestamp unavailable."
+    [[ "${active_name:0:14}" > "$started" || "${active_name:0:14}" == "$started" ]] &&
+      [[ "${active_name:0:14}" < "$finished" || "${active_name:0:14}" == "$finished" ]] ||
+      fail "Historical active release timestamp mismatch."
+    job="$SHARED_DIR/deploy-jobs/run-48679450065-1-a5efe46f6b3d33191d74f56cb82beb83d87a109d"
+    verify_terminal_receipt "$job" 'a5efe46f6b3d33191d74f56cb82beb83d87a109d' SUCCESS
+    previous="$(receipt_field release_path "$job/deployment-evidence.env")" ||
+      fail "Historical previous release evidence missing."
+    [[ "$previous" == *-a5efe46f6b3d ]] ||
+      fail "Historical previous release SHA mismatch."
+    stem="db-$active_name.sql"
+  else
+    fail "No matching terminal deployment evidence for active release."
+  fi
+  valid_release "$previous" && [[ "$(basename "$previous")" < "$active_name" ]] ||
+    fail "Previous release unavailable or not older than active release."
+  [[ "$stem" == "db-$active_name.sql" ]] || fail "Recovery backup identity mismatch."
+  verify_backup "$stem"
+  log "PREPROD_RECOVERY_BOUNDARY=PASS_GZIP_INTEGRITY"
+  log "PREPROD_RECOVERY_RESTORE_TEST=NOT_PERFORMED"
+}
+
+# Functions can be sourced by the existing isolated contract test only.
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+  return 0
+fi
+
 trap 'fail_trap $LINENO' ERR
 
 [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]] || fail "Expected SHA is invalid."
@@ -124,6 +269,21 @@ actual_artifact_sha="$(sha256sum "$PAYLOAD" | awk '{print $1}')"
   sha256sum -c "$(basename "$CHECKSUM")"
 )
 
+# The launcher owns the same nonblocking flock throughout verification and activation.
+[[ "$(readlink "/proc/$$/fd/9" 2>/dev/null)" == "$SHARED_DIR/deploy.lock" ]] &&
+  flock -n 9 || fail "PREPROD deployment lock is not held by the worker."
+log "PREPROD_DEPLOY_LOCK=PASS"
+if [[ -L "$CURRENT_LINK" ]]; then
+  ACTIVE_RELEASE="$(readlink -f "$CURRENT_LINK")"
+  verify_recovery_boundary
+  (
+    cd "$ACTIVE_RELEASE"
+    vendor/bin/drush status --field=bootstrap 2>/dev/null | grep -q 'Successful'
+  ) || fail "Active PREPROD Drupal bootstrap failed; recovery required."
+elif [[ -e "$CURRENT_LINK" ]]; then
+  fail "PREPROD current is not the expected release symlink."
+fi
+
 archive_dir="$ARTIFACTS_DIR/$EXPECTED_SHA/$EXPECTED_ARTIFACT_SHA256"
 install -d -m 750 "$archive_dir"
 for candidate_file in "$PAYLOAD" "$CHECKSUM" "$METADATA"; do
@@ -148,17 +308,26 @@ ln -s "$SETTINGS_FILE" "$NEW_RELEASE/web/sites/default/settings.php"
 chgrp -R www-data "$NEW_RELEASE"
 chmod -R g+rX,o-rwx "$NEW_RELEASE"
 
-if [[ -L "$CURRENT_LINK" ]]; then
-  ACTIVE_RELEASE="$(readlink -f "$CURRENT_LINK")"
-fi
-
-if [[ -n "$ACTIVE_RELEASE" && -x "$ACTIVE_RELEASE/vendor/bin/drush" ]]; then
-  backup="$BACKUPS_DIR/db-${TIMESTAMP}-${EXPECTED_SHA:0:12}.sql"
+if [[ -n "$ACTIVE_RELEASE" ]]; then
+  backup_stem="db-${TIMESTAMP}-${EXPECTED_SHA:0:12}.sql"
+  backup="$BACKUPS_DIR/$backup_stem"
+  [[ ! -e "$backup.gz" && ! -L "$backup.gz" &&
+    ! -e "$backup.gz.gz" && ! -L "$backup.gz.gz" ]] ||
+    fail "Fresh backup target already exists."
   log "Create pre-deploy database backup."
   (
     cd "$ACTIVE_RELEASE"
     vendor/bin/drush sql:dump --gzip --result-file="$backup"
   )
+  verify_backup "$backup_stem"
+  log "PREPROD_FRESH_BACKUP=PASS_GZIP_INTEGRITY"
+  # Write the exact recovery boundary before any Drupal state mutation.
+  {
+    printf 'candidate_sha=%s\n' "$EXPECTED_SHA"
+    printf 'release_path=%s\n' "$NEW_RELEASE"
+    printf 'previous_release=%s\n' "$ACTIVE_RELEASE"
+    printf 'backup_stem=%s\n' "$backup_stem"
+  } > "$REQUEST_DIR/recovery-boundary.env"
 
   log "Enable maintenance mode on the active release."
   (
@@ -176,6 +345,10 @@ if ! (
   cd "$NEW_RELEASE"
   vendor/bin/drush status --field=bootstrap 2>/dev/null | grep -q 'Successful'
 ); then
+  if [[ -n "$ACTIVE_RELEASE" ]]; then
+    log "Existing PREPROD database did not bootstrap; refusing site installation."
+    false # Existing ERR trap clears maintenance mode and preserves the recovery boundary.
+  fi
   [[ -n "${DRUPAL_ADMIN_PASSWORD:-}" ]] || fail "Initial Drupal admin password is unavailable."
   log "Initialize the independent PREPROD database from committed configuration."
   (
@@ -226,6 +399,10 @@ fi
   printf 'release_path=%s\n' "$NEW_RELEASE"
   printf 'artifact_archive=%s\n' "$archive_dir"
   printf 'governed_content=%s\n' "$governed_content"
+  if [[ -n "$ACTIVE_RELEASE" ]]; then
+    printf 'previous_release=%s\n' "$ACTIVE_RELEASE"
+    printf 'fresh_backup_integrity=PASS_GZIP_INTEGRITY\n'
+  fi
   printf 'config_language_special_reconcile=%s\n' "$config_language_special_reconcile"
   printf 'deployed_at=%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 } > "$EVIDENCE"

@@ -119,6 +119,22 @@ NO_INFRASTRUCTURE_SIDE_QUEST = REQUIRED
 WHEN_DOD_IS_PROVEN = STOP
 ```
 
+### Livraison Agency solo — maintenance Drupal (#1440)
+
+- Revue technique indépendante du Delivery par PROJECT LEAD au HEAD exact,
+  sous forme de revue GitHub COMMENT (REVIEW_PASS/REVIEW_FAIL). Ne pas demander
+  de second reviewer humain ni tenter d'approuver sa propre PR. Respecter toute
+  protection native réellement obligatoire, les CI et le scan de secrets.
+- Après READY/SQUASH autorisés et CI main/scan PASS, sélectionner un unique
+  candidat immuable et réutiliser le pipeline PREPROD existant. Aucun diagnostic
+  SSH opérateur systématique ni nouvel exercice de restauration par mise à jour.
+- En reprise après échec post-switch, le worker PREPROD vérifie le verrou,
+  l'identité des releases et du point de retour arrière local, ainsi que
+  l'intégrité gzip du dump antérieur exact et du dump frais avant mutation.
+  Un dump gzip valide n'est pas une restauration testée. Ambiguïté ou échec =
+  arrêt avant activation; aucune restauration automatique. Les HOLD et le GO
+  humain exact PROD restent inchangés. Voir `docs/operations/preproduction.md`.
+
 ### Priorite au resultat fonctionnel
 
 Avant toute action supplementaire, demander :

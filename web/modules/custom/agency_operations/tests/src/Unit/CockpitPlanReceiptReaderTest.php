@@ -266,8 +266,8 @@ final class CockpitPlanReceiptReaderTest extends UnitTestCase {
       'id' => $commentId,
       'user' => ['login' => $author],
       'body' => 'Evidence only.' . "\n\n"
-      . 'AGENCY_PREPROD_COCKPIT_PLAN_RECEIPT='
-      . json_encode($receipt, JSON_THROW_ON_ERROR),
+        . 'AGENCY_PREPROD_COCKPIT_PLAN_RECEIPT='
+        . json_encode($receipt, JSON_THROW_ON_ERROR),
     ];
   }
 

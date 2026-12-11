@@ -148,7 +148,45 @@ jobs:
               git("rev-parse", f"{base}:{teaser}").strip() == b"cd4bd11d0809a2845ffc014ce5ccf5ae207ecd4c"
               and git("rev-parse", f"{head}:{teaser}").strip() == b"777e44f555084778255144c466974577be468732"
           )
-          if not scope_ok(paths, version_delta_ok, transition, teaser_delta_ok):
+          # #1496: admit only the reviewed Drupal 11.5.0 transition.
+          core_115_delta = {
+              'web/modules/custom/agency_project_tests/tests/src/Kernel/GovernedEditorialPublicationKernelTest.php': (b'100644 blob 6a891c4466655c325c0803a7716fad421766a7a6', b'100644 blob 35d7c12759cd7491457ab9f40100d867c441bdc7'),
+              'web/modules/custom/agency_project_tests/tests/src/Kernel/GovernedEditorialPreprodCandidateKernelTest.php': (b'100644 blob b7e0c788d2987c0393e0da2bc00788926c792e6e', b'100644 blob 689e2285f3c8aa2395d272cfd6399b85f083b466'),
+              'web/modules/custom/agency_project_tests/tests/src/Kernel/GovernedEditorialPathautoKernelTest.php': (b'100644 blob 031fcdb8859b6ecdbb62dd3b7444959d04312b16', b'100644 blob bcc83d1870e045d386500a38ca246067361d0299'),
+              'web/modules/custom/agency_project_tests/tests/src/Kernel/EditorialPromotionKernelTest.php': (b'100644 blob 67047fe4c2f3c835b7da4dced6b03c9dfb5df97a', b'100644 blob aaed6e338e8c24b0ea80c02f1642f4534c040155'),
+              'web/modules/custom/agency_project_tests/tests/src/Functional/HomepageRenderTest.php': (b'100644 blob 02ac4cadf0ed3fc9e2608f074492be640e190ee1', b'100644 blob e9d7b327c503d1a8718e69ee1fc136423a7b6169'),
+              'web/modules/custom/agency_project_tests/tests/src/Functional/ChatbotMvpTest.php': (b'100644 blob 02127970122c27cfa53ec4b986d44bb033ed62fe', b'100644 blob 4673cce5999094cd2d373017573437494b0cee33'),
+              'config/sync/core.entity_view_display.user.user.compact.yml': (b'100644 blob d9fab678513207155e9944aab00fd10a778f6faf', b'100644 blob 3ed81e989a96846c42413eeffcd33b94da6d6890'),
+              'config/sync/core.entity_view_display.user.user.default.yml': (b'100644 blob 3432afef402651e5659bc3f5de7ba0b67dca7505', b'100644 blob 0ca93c4394dcb5776a77d02a53a119ee0b193059'),
+              'config/sync/editor.editor.basic_html.yml': (b'100644 blob 0a60a2a16e1de3e8ca420b9f3bc9e7de582c52ff', b'100644 blob 0ae8d822133f5c65976a2c32061d7de0892d1a46'),
+              'web/themes/custom/emerging_digital/emerging_digital.theme': (b'100644 blob 94917138d21ce248916264269f720049848c96fa', b'100644 blob 47b40f7877d8a63df5f4c4046743a487bd07bc88'),
+              'composer.json': (b'100644 blob 02e245f13b9d4eb7ccfacd66344d10f1bda413ae', b'100644 blob ce4f2df55f8755ac538668bc91f38680adbc88eb'),
+              'composer.lock': (b'100644 blob de3226398f8b1e11ff2caac8fccf4bf6e6162ea8', b'100644 blob ad751dd41014de6ffd5e2fbe3177d297e4bcdd44'),
+              'web/modules/custom/agency_content_seed/agency_content_seed.post_update.php': (b'100644 blob b8833d1ecfaa3a12c520ffc2f2e19af79700b9be', b'100644 blob 6a8a534f1d3d818f952995b2c7a4aeee1bd19c90'),
+              'web/modules/custom/agency_operations/tests/src/Unit/CockpitPlanReceiptReaderTest.php': (b'100644 blob 81635a83ece578186057bfa4a632d419c1434d2e', b'100644 blob 12f60b987c58cddec8321efe46b7f24e0f3764f6'),
+              'web/modules/custom/agency_project_tests/tests/src/Functional/BlogViewTest.php': (b'100644 blob a7b21c9bf6e26fcc3a37ef6c0e971960e03b41aa', b'100644 blob a94a4af42ab36fccd7fc94266c85799cf68180b5'),
+              'web/modules/custom/agency_project_tests/tests/src/Kernel/Drupal2027PreprodCandidateKernelTest.php': (b'100644 blob a92947715dcc3c5cb23e88c01cd23a88bb07d680', b'100644 blob 86e596b4ff36402ebe88ba3c02ca485d4bf27412'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/AgencyCommandDispatchWorkflowTest.php': (b'100644 blob 41cee70d3026cec461e0775d4b769677a62d6a0f', b'100644 blob 25f910d467b7713fa4159331c754d516e328a609'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/CanvasAiProviderPhpTransport1375Test.php': (b'100644 blob cdd499a0afd4295f4f1a46ffb32bd73ccb70f2ff', b'100644 blob 6261a84fea14b70bf805d633cf2e147cb93aadbc'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/DevelopmentSeedContractTest.php': (b'100644 blob 551205ae907d10448b778bdf4437190c2ad3ed38', b'100644 blob ce1f4ce260c36defc79fa90fe9f43aca1d15c59b'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/PreprodPhp85Migration1336WorkflowTest.php': (b'100644 blob f6ba9909b538b2ac62f4a6b864adc3eb8c9999e0', b'100644 blob 90f18da053f145d2838f0145bd0aac07fb5d464c'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/PreproductionRefresh940RecoveryTest.php': (b'100644 blob b84f5f686a8694c51f8bd58c84026438ffaa0b4a', b'100644 blob 1ba29503f402c3561b92cc9a05d81e240a6c1b60'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/PreproductionServerToServerDefectFixTest.php': (b'100644 blob bb9e90b08c49cb74b424f9053f0da244b888b515', b'100644 blob 2850efc0a5b60800c6164ceccdea2eeaddd6a542'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/ProdConfigSyncRuntimeDiagnostic980WorkflowTest.php': (b'100644 blob 8691188f1288ca7ac78931b8b241df8e6a8e17a1', b'100644 blob b6eec3b4b8e9ea1ac827e25c12c22d4f907c2861'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/ProductionPromotionSafetyTest.php': (b'100644 blob 36cb8f551caf914b4358c7b79589338fbbea3ee3', b'100644 blob 8ac3aa80c90c8258c57c383ef2ad1ec63b972c14'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/SelfHostedBrowserValidationWorkflowTest.php': (b'100644 blob d4bfa5212ee43456f554d5b5026475451d49652b', b'100644 blob 9d4bcdaf067a58a6a5fb1c739f299db2aac38421'),
+              'web/modules/custom/emerging_digital_chatbot/src/FutureAi/FutureAiOrchestrator.php': (b'100644 blob 7d964c813ac3a8907ee39c5c906a171ba9ef4f5a', b'100644 blob 2abb1d1c76c05fbccee76883f92cab157ae5e3c1'),
+              'web/sites/default/default.settings.php': (b'100644 blob 5cc9e7c3c122141db875d04f0720eb76677aaa02', b'100644 blob 1da0ce1b6350a0bf4678c3620d8822942ac3e9c3'),
+          }
+          core_115_transition = (
+              paths == {*core_115_delta, workflow}
+              and git('ls-tree', base, '--', workflow).split(b'\t', 1)[0] == b'100644 blob fde0411a6ab3bb1b6ff15f64dfc265fd91da8ad8'
+              and all(
+                  tuple(git('ls-tree', ref, '--', path).split(b'\t', 1)[0] for ref in (base, head)) == entries
+                  for path, entries in core_115_delta.items()
+              )
+          )
+          if not core_115_transition and not scope_ok(paths, version_delta_ok, transition, teaser_delta_ok):
               raise SystemExit("Forbidden or ambiguous #982 diff boundary")
           print("DIFF_BOUNDARY=PASS")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
@@ -215,7 +253,17 @@ jobs:
           ddev exec php -l /var/www/html/scripts/runner/materialize-config-language-collections-1316.php
           ddev composer install --no-interaction --no-progress --prefer-dist
           admin_pass="$(openssl rand -hex 24)"
-          ddev drush site:install --existing-config -y --account-pass="$admin_pass"
+          echo "::add-mask::$admin_pass"
+          core_version="$(jq -er '.packages[] | select(.name == "drupal/core") | .version' composer.lock)"
+          if [[ "$core_version" != 11.4.* ]]; then
+            # Standard now implements hook_install(), which rules out --existing-config.
+            ddev drush site:install standard -y --account-pass="$admin_pass"
+            site_uuid="$(ddev exec --raw -- php -r 'require "vendor/autoload.php"; echo Symfony\Component\Yaml\Yaml::parseFile("config/sync/system.site.yml")["uuid"];')"
+            [[ "$site_uuid" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]
+            ddev drush config:set system.site uuid "$site_uuid" -y > "$RUNNER_TEMP/config-uuid-982.log" 2>&1
+          else
+            ddev drush site:install --existing-config -y --account-pass="$admin_pass"
+          fi
           unset admin_pass
       - name: Prove current policy v2 on disposable DDEV
         shell: bash

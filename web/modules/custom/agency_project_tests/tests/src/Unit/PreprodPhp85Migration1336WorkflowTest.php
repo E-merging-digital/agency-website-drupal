@@ -708,7 +708,7 @@ NGINX
         "server { return 200; }\n",
         "location / {\n  fastcgi_pass unix:$new;\n}\n",
         "location /a {\n  fastcgi_pass unix:$old;\n}\n"
-        . "location /b {\n  fastcgi_pass 127.0.0.1:9000;\n}\n",
+          . "location /b {\n  fastcgi_pass 127.0.0.1:9000;\n}\n",
       ] as $invalid) {
         file_put_contents($source, $invalid);
         @unlink($candidate);

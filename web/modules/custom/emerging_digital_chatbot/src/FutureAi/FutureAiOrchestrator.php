@@ -184,9 +184,9 @@ final class FutureAiOrchestrator implements FutureAiGatewayInterface {
       'Public context status: ' . $context['status'] . '.',
       'Allowed context: published public pages only.',
       'Excluded context: admin pages, drafts, webform submissions, '
-      . 'private files, CRM data, visitor conversations, and personal data.',
+        . 'private files, CRM data, visitor conversations, and personal data.',
       'Retrieval status: Drupal public context builder active; '
-      . 'no vector store or autonomous tool call is active.',
+        . 'no vector store or autonomous tool call is active.',
       'Allowed public paths: ' . implode(', ', $context['paths']),
       'Public Drupal context:',
       $context['text'],

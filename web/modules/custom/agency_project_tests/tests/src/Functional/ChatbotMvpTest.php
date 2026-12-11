@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\agency_project_tests\Functional;
 
+use Drupal\node\Entity\Node;
+use Drupal\node\Entity\NodeType;
 use Drupal\Tests\BrowserTestBase;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
@@ -33,6 +35,12 @@ final class ChatbotMvpTest extends BrowserTestBase {
    * Tests the widget shell and local deterministic behavior.
    */
   public function testChatbotMvpStaysLocalAndDeterministic(): void {
+    // Standard 11.5 defaults to the administrative welcome page.
+    NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
+    $page = Node::create(['type' => 'page', 'title' => 'Homepage', 'status' => 1]);
+    $page->save();
+    $this->config('system.site')->set('page.front', '/node/' . $page->id())->save();
+
     $this->placeBlock('emerging_digital_chatbot', [
       'id' => 'chatbot_mvp_test',
       'suppress_contact_pages' => FALSE,

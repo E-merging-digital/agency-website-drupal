@@ -567,7 +567,7 @@ final class ProdConfigSyncRuntimeDiagnostic980WorkflowTest extends TestCase {
     }
     self::assertSame('1.0.2', $versions['drupal/config_language_lock'] ?? NULL);
     self::assertSame('1.14.1', $versions['drupal/canvas'] ?? NULL);
-    self::assertSame('11.4.14', $versions['drupal/core'] ?? NULL);
+    self::assertSame('11.5.0', $versions['drupal/core'] ?? NULL);
 
     $requirements = $this->source(
       'web/modules/contrib/config_language_lock/src/Hook/ConfigLanguageLockRequirementsHooks.php',
@@ -821,8 +821,8 @@ final class ProdConfigSyncRuntimeDiagnostic980WorkflowTest extends TestCase {
       'user' => ['login' => 'E-merging-digital'],
       'author_association' => $association,
       'body' => "PROJECT_LEAD_DIAGNOSTIC_AUTHORITY_1302_R1\n"
-      . "LIVE_MAIN =\n{$main}\n"
-      . "AUTHORIZED HUMAN COMMAND =\n{$command}\n",
+        . "LIVE_MAIN =\n{$main}\n"
+        . "AUTHORIZED HUMAN COMMAND =\n{$command}\n",
     ];
   }
 
@@ -880,8 +880,8 @@ final class ProdConfigSyncRuntimeDiagnostic980WorkflowTest extends TestCase {
       'user' => ['login' => 'E-merging-digital'],
       'author_association' => $association,
       'body' => "PROJECT_LEAD_DIAGNOSTIC_AUTHORITY_1301_R1\n"
-      . "LIVE_MAIN =\n{$main}\n"
-      . "AUTHORIZED HUMAN COMMAND =\n{$command}\n",
+        . "LIVE_MAIN =\n{$main}\n"
+        . "AUTHORIZED HUMAN COMMAND =\n{$command}\n",
     ];
   }
 

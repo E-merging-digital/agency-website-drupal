@@ -535,7 +535,7 @@ function emerging_digital_service_group_definitions(
         'eyebrow' => 'Premium Drupal foundation',
         'title' => 'Drupal expertise',
         'description' => 'For structured, multilingual and durable platforms '
-        . 'where content governance, security and maintainability matter.',
+          . 'where content governance, security and maintainability matter.',
         'cta_label' => 'Discuss a Drupal project',
         'cta_url' => emerging_digital_service_url('/en/contact', $language),
         'cards' => [],
@@ -545,8 +545,8 @@ function emerging_digital_service_group_definitions(
         'eyebrow' => 'Business journeys',
         'title' => 'Web solutions for SMEs',
         'description' => 'For creation, redesign and visibility needs that '
-        . 'must stay clear for non-technical teams and credible for '
-        . 'decision makers.',
+          . 'must stay clear for non-technical teams and credible for '
+          . 'decision makers.',
         'cta_label' => 'Structure your website',
         'cta_url' => emerging_digital_service_url('/en/contact', $language),
         'cards' => [],
@@ -556,8 +556,8 @@ function emerging_digital_service_group_definitions(
         'eyebrow' => 'Governed AI',
         'title' => 'AI and automation',
         'description' => 'Useful AI use cases, documented workflows and human '
-        . 'validation, without turning the website into an uncontrolled '
-        . 'black box.',
+          . 'validation, without turning the website into an uncontrolled '
+          . 'black box.',
         'cta_label' => 'Frame an AI use case',
         'cta_url' => emerging_digital_service_url('/en/contact', $language),
         'cards' => [],
@@ -580,8 +580,8 @@ function emerging_digital_service_group_definitions(
       'eyebrow' => 'Socle Drupal premium',
       'title' => 'Expertises Drupal',
       'description' => 'Pour les plateformes structurées, multilingues et '
-      . 'durables, où la gouvernance de contenu, la sécurité et la '
-      . 'maintenabilité comptent.',
+        . 'durables, où la gouvernance de contenu, la sécurité et la '
+        . 'maintenabilité comptent.',
       'cta_label' => 'Parler d’un projet Drupal',
       'cta_url' => emerging_digital_service_url('/fr/contact', $language),
       'cards' => [],
@@ -591,8 +591,8 @@ function emerging_digital_service_group_definitions(
       'eyebrow' => 'Parcours business',
       'title' => 'Solutions web pour PME',
       'description' => 'Pour les besoins de création, de refonte et de '
-      . 'visibilité qui doivent rester lisibles pour les équipes et '
-      . 'crédibles pour les décideurs.',
+        . 'visibilité qui doivent rester lisibles pour les équipes et '
+        . 'crédibles pour les décideurs.',
       'cta_label' => 'Structurer votre site web',
       'cta_url' => emerging_digital_service_url('/fr/contact', $language),
       'cards' => [],
@@ -602,8 +602,8 @@ function emerging_digital_service_group_definitions(
       'eyebrow' => 'IA encadrée',
       'title' => 'IA et automatisation',
       'description' => 'Des usages IA utiles, des workflows documentés et une '
-      . 'validation humaine, sans transformer le site en boîte noire '
-      . 'incontrôlée.',
+        . 'validation humaine, sans transformer le site en boîte noire '
+        . 'incontrôlée.',
       'cta_label' => 'Cadrer un usage IA',
       'cta_url' => emerging_digital_service_url('/fr/contact', $language),
       'cards' => [],

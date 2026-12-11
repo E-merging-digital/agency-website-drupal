@@ -99,7 +99,14 @@ final class BlogViewTest extends BrowserTestBase {
    * Renders the same native image inline in three languages and in the listing.
    */
   public function testChroniqueImagePlacement(): void {
-    $this->container->get('module_installer')->install(['language', 'content_translation', 'image', 'text', 'block']);
+    $this->container->get('module_installer')->install([
+      'language',
+      'content_translation',
+      'image',
+      'text',
+      'text_with_summary',
+      'block',
+    ]);
     $this->container = \Drupal::getContainer();
     $this->container->get('theme_installer')->install(['emerging_digital']);
     $this->config('system.theme')->set('default', 'emerging_digital')->save();
@@ -214,7 +221,7 @@ final class BlogViewTest extends BrowserTestBase {
       'status' => 1,
       'body' => [
         'value' => '<p>Intro FR</p><p><em>Caption FR</em></p>' .
-        '<h3 id="agency-feature-image">Transcript FR</h3><p>Dialogue FR</p>',
+          '<h3 id="agency-feature-image">Transcript FR</h3><p>Dialogue FR</p>',
         'format' => 'basic_html',
       ],
       'field_feature_image' => $image,
@@ -226,7 +233,7 @@ final class BlogViewTest extends BrowserTestBase {
         'status' => 1,
         'body' => [
           'value' => "<p>Intro $label</p><p><em>Caption $label</em></p>" .
-          "<h3 id=\"agency-feature-image\">Transcript $label</h3><p>Dialogue $label</p>",
+            "<h3 id=\"agency-feature-image\">Transcript $label</h3><p>Dialogue $label</p>",
           'format' => 'basic_html',
         ],
         'field_feature_image' => ['target_id' => $file->id(), 'alt' => "Illustration $label"],

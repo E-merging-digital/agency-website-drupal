@@ -148,7 +148,22 @@ jobs:
               git("rev-parse", f"{base}:{teaser}").strip() == b"cd4bd11d0809a2845ffc014ce5ccf5ae207ecd4c"
               and git("rev-parse", f"{head}:{teaser}").strip() == b"777e44f555084778255144c466974577be468732"
           )
-          if not scope_ok(paths, version_delta_ok, transition, teaser_delta_ok):
+          # #1496: admit only the reviewed Drupal 11.5.0 transition.
+          core_115_delta = {
+              'composer.json': (b'100644 blob 02e245f13b9d4eb7ccfacd66344d10f1bda413ae', b'100644 blob ce4f2df55f8755ac538668bc91f38680adbc88eb'),
+              'composer.lock': (b'100644 blob de3226398f8b1e11ff2caac8fccf4bf6e6162ea8', b'100644 blob ad751dd41014de6ffd5e2fbe3177d297e4bcdd44'),
+              'web/modules/custom/agency_project_tests/tests/src/Unit/ProdConfigSyncRuntimeDiagnostic980WorkflowTest.php': (b'100644 blob 8691188f1288ca7ac78931b8b241df8e6a8e17a1', b'100644 blob 785420843df3cce6020c2362c9ad2a999c7d4ab8'),
+              'web/sites/default/default.settings.php': (b'100644 blob 5cc9e7c3c122141db875d04f0720eb76677aaa02', b'100644 blob 1da0ce1b6350a0bf4678c3620d8822942ac3e9c3'),
+          }
+          core_115_transition = (
+              paths == {*core_115_delta, workflow}
+              and git('ls-tree', base, '--', workflow).split(b'\t', 1)[0] == b'100644 blob fde0411a6ab3bb1b6ff15f64dfc265fd91da8ad8'
+              and all(
+                  tuple(git('ls-tree', ref, '--', path).split(b'\t', 1)[0] for ref in (base, head)) == entries
+                  for path, entries in core_115_delta.items()
+              )
+          )
+          if not core_115_transition and not scope_ok(paths, version_delta_ok, transition, teaser_delta_ok):
               raise SystemExit("Forbidden or ambiguous #982 diff boundary")
           print("DIFF_BOUNDARY=PASS")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:

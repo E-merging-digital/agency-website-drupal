@@ -39,7 +39,7 @@ final class PreproductionRefresh940RecoveryTest extends TestCase {
     foreach ([
       "REQUEST_ID: Final = 'apply-940-first-real-s2s-r1'",
       "EXPECTED_FAILED_MAIN: Final = "
-      . "'0b61d56264ad0163cd3bdbd5ea6e07253a155fbb'",
+        . "'0b61d56264ad0163cd3bdbd5ea6e07253a155fbb'",
       "ROOT_STAGE: Final = Path('/run/agency-preprod-refresh/412fc11485c5')",
       "REQUEST_DIR: Final = JOB_ROOT / REQUEST_ID",
     ] as $required) {

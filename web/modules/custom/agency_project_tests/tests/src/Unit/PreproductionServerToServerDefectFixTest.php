@@ -195,7 +195,7 @@ final class PreproductionServerToServerDefectFixTest extends TestCase {
 
     $requiredObserverContracts = [
       "TERMINAL_OUTCOMES = {'COMMITTED', 'ROLLED_BACK', "
-      . "'HUMAN_RECOVERY_REQUIRED'}",
+        . "'HUMAN_RECOVERY_REQUIRED'}",
       "return 'ABSENT', 'NONE'",
       "return 'PRESENT', outcome",
       "return 'ALIVE' if matched else 'DEAD'",

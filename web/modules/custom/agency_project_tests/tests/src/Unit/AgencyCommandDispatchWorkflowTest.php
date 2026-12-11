@@ -117,13 +117,13 @@ final class AgencyCommandDispatchWorkflowTest extends TestCase {
     $known = [
       [
         "/agency-production-promote go sha={$sha40} artifact={$sha64} "
-        . "composer={$sha64} build=123 preprod=456",
+          . "composer={$sha64} build=123 preprod=456",
         401,
         'PRODUCTION_PROMOTE',
       ],
       [
         "/agency-production-scheduler action=CREATE release={$sha40} "
-        . 'expected=ABSENT',
+          . 'expected=ABSENT',
         401,
         'PRODUCTION_SCHEDULER',
       ],
@@ -132,27 +132,27 @@ final class AgencyCommandDispatchWorkflowTest extends TestCase {
       ['/agency-legacy-1522 dry-run', 1522, 'LEGACY_1522_PREPROD'],
       [
         '/agency-existing-article inspect preprod=12345678-1234-1234-1234-123456789abc '
-        . 'prod=87654321-4321-4321-4321-cba987654321',
+          . 'prod=87654321-4321-4321-4321-cba987654321',
         1525,
         'EDITORIAL_EXISTING_1525',
       ],
       ['/agency-editorial-image dry-run', 401, 'EDITORIAL_FEATURE_IMAGE'],
       [
         '/agency-preprod-refresh-successor PLAN '
-        . "plan-923-abcdefgh-r1 {$sha40} AUTO "
-        . 'agency-preprod-refresh-simple-v1',
+          . "plan-923-abcdefgh-r1 {$sha40} AUTO "
+          . 'agency-preprod-refresh-simple-v1',
         923,
         'PREPROD_REFRESH',
       ],
       [
         "/agency-development-seed publish seed-956-abcdefgh-r1 {$sha40} "
-        . "apply-953-current-r1 {$sha40}",
+          . "apply-953-current-r1 {$sha40}",
         956,
         'DEVELOPMENT_SEED',
       ],
       [
         "/agency-development-seed-cleanup-proof run=34696289170 "
-        . "request=seed-956-abcdefgh-r1 main={$sha40}",
+          . "request=seed-956-abcdefgh-r1 main={$sha40}",
         956,
         'DEVELOPMENT_SEED_CLEANUP_PROOF',
       ],
@@ -238,7 +238,7 @@ final class AgencyCommandDispatchWorkflowTest extends TestCase {
       ],
       [
         "/agency-infra-cockpit-consumer prove main={$sha40} infra={$sha40} release={$sha40} "
-        . "session=0123456789abcdef pubkey={$sha64}",
+          . "session=0123456789abcdef pubkey={$sha64}",
         1261,
         'INFRA_COCKPIT_CONSUMER_PROOF',
       ],
@@ -250,17 +250,17 @@ final class AgencyCommandDispatchWorkflowTest extends TestCase {
     foreach ([
       [
         "/agency-development-seed publish seed-956-abcdefgh-r1 {$sha40} "
-        . "apply-953-current-r1 {$sha40}",
+          . "apply-953-current-r1 {$sha40}",
         955,
       ],
       [
         "/agency-development-seed-cleanup-proof run=34696289170 "
-        . "request=seed-956-abcdefgh-r1 main={$sha40}",
+          . "request=seed-956-abcdefgh-r1 main={$sha40}",
         955,
       ],
       [
         "/agency-development-seed-cleanup-proof run=34696289170 "
-        . "request=seed-956-abcdefgh-r1 main={$sha40}",
+          . "request=seed-956-abcdefgh-r1 main={$sha40}",
         957,
       ],
       ['/agency-preprod-refresh-940-diagnostic diagnose', 940],
@@ -275,7 +275,7 @@ final class AgencyCommandDispatchWorkflowTest extends TestCase {
       ['/agency-legacy-1522 apply', 1521],
       [
         '/agency-existing-article inspect preprod=12345678-1234-1234-1234-123456789abc '
-        . 'prod=87654321-4321-4321-4321-cba987654321',
+          . 'prod=87654321-4321-4321-4321-cba987654321',
         1522,
       ],
       ['/agency-config-sync-runtime diagnose', 961],
@@ -298,12 +298,12 @@ final class AgencyCommandDispatchWorkflowTest extends TestCase {
       ["/agency-canvas-ai-provider-proof run pr=533 sha={$sha40}", 531],
       [
         "/agency-infra-cockpit-consumer prove main={$sha40} infra={$sha40} release={$sha40} "
-        . "session=0123456789abcdef pubkey={$sha64}",
+          . "session=0123456789abcdef pubkey={$sha64}",
         1260,
       ],
       [
         "/agency-infra-cockpit-consumer prove main={$sha40} infra={$sha40} release={$sha40} "
-        . "session=0123456789abcdef pubkey={$sha64}",
+          . "session=0123456789abcdef pubkey={$sha64}",
         1262,
       ],
     ] as [$body, $wrongIssue]) {
@@ -314,7 +314,7 @@ final class AgencyCommandDispatchWorkflowTest extends TestCase {
       'ordinary project lead comment',
       '/agency-production-promote go sha=bad',
       '/agency-production-scheduler action=CREATE release=' . $sha40
-      . ' expected=CONTROLLED',
+        . ' expected=CONTROLLED',
       '/agency-editorial inspect now',
       '/agency-editorial-candidate apply now',
       '/agency-development-seed publish seed-956-bad-r1 ' . $sha40 . ' bad ' . $sha40,
@@ -335,15 +335,15 @@ final class AgencyCommandDispatchWorkflowTest extends TestCase {
       '/agency-canvas-ai-provider-proof run pr=533 sha=BAD',
       '/agency-canvas-ai-provider-proof inspect pr=533 sha=' . $sha40,
       '/agency-infra-cockpit-consumer prove main=BAD infra=' . $sha40
-      . ' release=' . $sha40 . ' session=0123456789abcdef pubkey=' . $sha64,
+        . ' release=' . $sha40 . ' session=0123456789abcdef pubkey=' . $sha64,
       '/agency-infra-cockpit-consumer prove main=' . $sha40
-      . ' infra=BAD release=' . $sha40 . ' session=0123456789abcdef pubkey=' . $sha64,
+        . ' infra=BAD release=' . $sha40 . ' session=0123456789abcdef pubkey=' . $sha64,
       '/agency-infra-cockpit-consumer prove main=' . $sha40
-      . ' infra=' . $sha40 . ' release=BAD session=0123456789abcdef pubkey=' . $sha64,
+        . ' infra=' . $sha40 . ' release=BAD session=0123456789abcdef pubkey=' . $sha64,
       '/agency-infra-cockpit-consumer prove main=' . $sha40
-      . ' infra=' . $sha40 . ' release=' . $sha40 . ' session=BAD pubkey=' . $sha64,
+        . ' infra=' . $sha40 . ' release=' . $sha40 . ' session=BAD pubkey=' . $sha64,
       '/agency-infra-cockpit-consumer prove main=' . $sha40
-      . ' infra=' . $sha40 . ' release=' . $sha40 . ' session=0123456789abcdef pubkey=BAD',
+        . ' infra=' . $sha40 . ' release=' . $sha40 . ' session=0123456789abcdef pubkey=BAD',
       '/agency-unknown apply',
     ];
     foreach ($invalid as $body) {

@@ -171,15 +171,15 @@ final class SelfHostedBrowserValidationWorkflowTest extends TestCase {
     );
     foreach ([
       'web/modules/custom/agency_project_tests/tests/src/Unit/'
-      . 'McpServiceHero1420Test.php' =>
-      '31eebb0415c7373273c95a2354be54d9b302f9d7',
+        . 'McpServiceHero1420Test.php' =>
+        '31eebb0415c7373273c95a2354be54d9b302f9d7',
       'web/themes/custom/emerging_digital/css/components.css' =>
-      'fdd92edca3f82bc877944514890d159482a35e33',
+        'fdd92edca3f82bc877944514890d159482a35e33',
       'web/themes/custom/emerging_digital/emerging_digital.theme' =>
-      'edeac8bc83ac45ceca859a29b8f2dea20045dadb',
+        'edeac8bc83ac45ceca859a29b8f2dea20045dadb',
       'web/themes/custom/emerging_digital/templates/content/'
-      . 'node--service.html.twig' =>
-      '0ce266f92d3fc8c5300bbc10edffec806da598dd',
+        . 'node--service.html.twig' =>
+        '0ce266f92d3fc8c5300bbc10edffec806da598dd',
     ] as $path => $blob) {
       self::assertSame(
         2,
@@ -589,13 +589,13 @@ final class SelfHostedBrowserValidationWorkflowTest extends TestCase {
     // Existing gate, helper and comparator are used without a second engine.
     foreach ([
       'canvas-runtime-diff-paths-995.php|'
-      . 'bdc6016b208fdad332880e4b943aa2aa0af2e94b',
+        . 'bdc6016b208fdad332880e4b943aa2aa0af2e94b',
       'canvas-ai-provider-config-drift-gate-1373.php|'
-      . '92f1bc7def35e2c632d1a0e70d95579fe7365dcf',
+        . '92f1bc7def35e2c632d1a0e70d95579fe7365dcf',
       'run-canvas-ai-provider-config-drift-gate-1375.sh|'
-      . 'c514da23bc6f87e0ce27c86bbb2c8761d0a9e67c',
+        . 'c514da23bc6f87e0ce27c86bbb2c8761d0a9e67c',
       'filter-config-status-metadata.php|'
-      . '2c4efe9742fcca89d8169f2edcdc0f2dad99e579',
+        . '2c4efe9742fcca89d8169f2edcdc0f2dad99e579',
       'AGENCY_CANVAS_1373_EXECUTE=1',
       'AGENCY_CANVAS_1375_CODE_B64=',
       'AGENCY_CANVAS_1373_STATUS_B64=',

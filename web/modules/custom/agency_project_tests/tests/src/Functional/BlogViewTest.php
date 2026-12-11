@@ -214,7 +214,7 @@ final class BlogViewTest extends BrowserTestBase {
       'status' => 1,
       'body' => [
         'value' => '<p>Intro FR</p><p><em>Caption FR</em></p>' .
-        '<h3 id="agency-feature-image">Transcript FR</h3><p>Dialogue FR</p>',
+          '<h3 id="agency-feature-image">Transcript FR</h3><p>Dialogue FR</p>',
         'format' => 'basic_html',
       ],
       'field_feature_image' => $image,
@@ -226,7 +226,7 @@ final class BlogViewTest extends BrowserTestBase {
         'status' => 1,
         'body' => [
           'value' => "<p>Intro $label</p><p><em>Caption $label</em></p>" .
-          "<h3 id=\"agency-feature-image\">Transcript $label</h3><p>Dialogue $label</p>",
+            "<h3 id=\"agency-feature-image\">Transcript $label</h3><p>Dialogue $label</p>",
           'format' => 'basic_html',
         ],
         'field_feature_image' => ['target_id' => $file->id(), 'alt' => "Illustration $label"],

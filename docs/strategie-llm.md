@@ -13,7 +13,7 @@ pas destine a l'indexation.
 
 Le fichier `/llms.txt` est un sommaire editorial public. Il ne remplace ni le
 sitemap XML, ni les metatags, ni les donnees structurees. Il doit rester
-coherent avec la strategie SEO, les aliases bilingues et les pages publiees.
+coherent avec la strategie SEO, les aliases trilingues et les pages publiees.
 
 ## Implementation actuelle
 
@@ -21,8 +21,8 @@ coherent avec la strategie SEO, les aliases bilingues et les pages publiees.
 - La route publique expose `/llms.txt` avec un contenu Markdown et un
   `Content-Type: text/markdown`.
 - Le contenu principal est versionne dans `config/sync/llms_txt.settings.yml`.
-- Une traduction de configuration anglaise existe dans
-  `config/sync/language/en/llms_txt.settings.yml`.
+- Les traductions de configuration FR, EN et NL sont versionnees dans
+  `config/sync/language/{fr,en,nl}/llms_txt.settings.yml`.
 - Le test fonctionnel
   `web/modules/custom/agency_project_tests/tests/src/Functional/LlmsTxtEndpointTest.php`
   verifie que l'endpoint public rend le Markdown configure.
@@ -45,9 +45,10 @@ catalogue, puis Drupal expose les URLs publiques avec prefixe de langue :
 | --- | --- | --- |
 | FR | `/fr` | Racine publique francophone |
 | EN | `/en` | Racine publique anglophone |
+| NL | `/nl` | Racine publique neerlandophone |
 
-Le fichier `/llms.txt` reference donc les URLs publiques absolues avec `/fr` et
-`/en`, tout en conservant le sitemap public comme source exhaustive pour les
+Le fichier `/llms.txt` reference donc les URLs publiques absolues avec `/fr`, `/en` et
+`/nl`, tout en conservant le sitemap public comme source exhaustive pour les
 pages indexables.
 
 ## Contextes LLM autorises
@@ -74,22 +75,22 @@ Les themes autorises sont :
 
 Les pages prioritaires dans `/llms.txt` sont volontairement selectives :
 
-| Role | FR | EN |
-| --- | --- | --- |
-| Services | `/fr/services` | `/en/services` |
-| Agence Drupal | `/fr/agence-drupal-belgique` | `/en/drupal-agency-belgium` |
-| Creation Drupal | `/fr/creation-site-drupal` | `/en/drupal-website-creation` |
-| Refonte Drupal | `/fr/refonte-site-drupal` | `/en/drupal-website-redesign` |
-| Migration Drupal | `/fr/migration-drupal` | `/en/drupal-migration` |
-| Maintenance Drupal | `/fr/maintenance-drupal` | `/en/drupal-maintenance` |
-| Audit Drupal | `/fr/audit-drupal` | `/en/drupal-audit` |
-| IA & Drupal | `/fr/ia-drupal` | `/en/ai-drupal` |
-| IA integree | `/fr/ia-integree` | `/en/integrated-ai` |
-| Qualite web | `/fr/accessibilite-seo-optimisation` | `/en/ai-accessibility-seo-optimization` |
-| Cas clients | `/fr/cas-clients` | `/en/case-studies` |
-| Contact | `/fr/contact` | `/en/contact` |
+| Role | FR | EN | NL |
+| --- | --- | --- | --- |
+| Services | `/fr/services` | `/en/services` | `/nl/diensten` |
+| Agence Drupal | `/fr/agence-drupal-belgique` | `/en/drupal-agency-belgium` | `/nl/diensten/drupal-bureau-belgie` |
+| Creation Drupal | `/fr/creation-site-drupal` | `/en/drupal-website-creation` | `/nl/diensten/een-drupal-website-laten-ontwikkelen` |
+| Refonte Drupal | `/fr/refonte-site-drupal` | `/en/drupal-website-redesign` | `/nl/diensten/een-drupal-website-vernieuwen` |
+| Migration Drupal | `/fr/migration-drupal` | `/en/drupal-migration` | `/nl/diensten/drupal-migratie` |
+| Maintenance Drupal | `/fr/maintenance-drupal` | `/en/drupal-maintenance` | `/nl/diensten/drupal-onderhoud` |
+| Audit Drupal | `/fr/audit-drupal` | `/en/drupal-audit` | `/nl/diensten/drupal-audit` |
+| IA & Drupal | `/fr/ia-drupal` | `/en/ai-drupal` | `/nl/ai-drupal` |
+| IA integree | `/fr/ia-integree` | `/en/integrated-ai` | `/nl/diensten/ai-integratie` |
+| Qualite web | `/fr/accessibilite-seo-optimisation` | `/en/ai-accessibility-seo-optimization` | `/nl/diensten/toegankelijkheid-seo-en-optimalisatie` |
+| Cas clients | `/fr/cas-clients` | `/en/case-studies` | `/nl/klantcases` |
+| Contact | `/fr/contact` | `/en/contact` | `/nl/contact` |
 
-La homepage reste accessible via les racines publiques `/fr` et `/en`. Le
+La homepage reste accessible via les racines publiques `/fr`, `/en` et `/nl`. Le
 ticket ne modifie pas la homepage, ses aliases Content Sync ni
 `system.site:page.front`.
 
@@ -112,7 +113,7 @@ Les contenus suivants ne doivent pas etre utilises comme contexte LLM :
 
 - Mettre a jour `/llms.txt` uniquement quand une page publique strategique est
   ajoutee, renommee ou retiree.
-- Conserver des URLs absolues avec le bon prefixe `/fr` ou `/en`.
+- Conserver des URLs absolues avec le bon prefixe `/fr`, `/en` ou `/nl`.
 - Ne pas lister de page non publiee ou hors sitemap public.
 - Ne pas ajouter de contenu genere par IA sans validation humaine.
 - Ne pas ajouter de chatbot, de tracking ou d'appel a une API LLM pour cette

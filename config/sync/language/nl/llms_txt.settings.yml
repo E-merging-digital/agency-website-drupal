@@ -1,0 +1,49 @@
+content: |-
+  # [site:name]
+
+  Duurzame digitale strategie en duurzame Drupal-oplossingen.
+
+  Emerging Digital is een Belgisch Drupal-bureau voor kmo's, non-profitorganisaties en instellingen. De website presenteert Drupal-diensten, diensten voor webkwaliteit, gecontroleerde AI-toepassingen binnen Drupal en openbare klantcases.
+
+  ## Openbare startpagina's
+  - Frans: https://emergingdigital.be/fr
+  - Engels: https://emergingdigital.be/en
+  - Nederlands: https://emergingdigital.be/nl
+
+  ## Toegestane LLM-context
+  - Positionering van het bureau: duurzaam Drupal, prestaties, toegankelijkheid, technische SEO en gecontroleerde redactionele AI.
+  - Gepubliceerde dienstenpagina's: Drupal-ontwikkeling, vernieuwing, migratie, onderhoud, audit, AI-integratie, toegankelijkheid, SEO en optimalisatie.
+  - Gepubliceerde overzichtspagina's: Diensten, AI & Drupal, Klantcases.
+  - Openbare en geanonimiseerde klantcases, voor zover gepubliceerd.
+  - Openbare contactpagina's om een vraag naar het bureau door te sturen.
+
+  ## Prioritaire pagina's
+  - Diensten: https://emergingdigital.be/nl/diensten
+  - Drupal-bureau België: https://emergingdigital.be/nl/diensten/drupal-bureau-belgie
+  - Drupal-website laten ontwikkelen: https://emergingdigital.be/nl/diensten/een-drupal-website-laten-ontwikkelen
+  - Drupal-website vernieuwen: https://emergingdigital.be/nl/diensten/een-drupal-website-vernieuwen
+  - Drupal-migratie: https://emergingdigital.be/nl/diensten/drupal-migratie
+  - Drupal-onderhoud: https://emergingdigital.be/nl/diensten/drupal-onderhoud
+  - Drupal-audit: https://emergingdigital.be/nl/diensten/drupal-audit
+  - AI & Drupal: https://emergingdigital.be/nl/ai-drupal
+  - AI-integratie: https://emergingdigital.be/nl/diensten/ai-integratie
+  - Toegankelijkheid, SEO en optimalisatie: https://emergingdigital.be/nl/diensten/toegankelijkheid-seo-en-optimalisatie
+  - Klantcases: https://emergingdigital.be/nl/klantcases
+  - Contact: https://emergingdigital.be/nl/contact
+
+  ## Sitemap
+  - https://emergingdigital.be/sitemap.xml
+
+  ## Uitgesloten inhoud
+  - Niet-gepubliceerde pagina's, concepten, revisies, voorbeelden en inhoud die alleen voor beheerders bestemd is.
+  - Drupal-interfaces, gebruikersaccounts, interne formulieren, zoekresultaten, technische bestanden en systeemendpoints.
+  - Persoonsgegevens, formulierinzendingen, logs, geheimen, sleutels, tokens en niet-openbare informatie.
+  - Juridische pagina's en privacybeleid als commerciële context, behalve om een juridische of privacyvraag over de website te beantwoorden.
+  - Inhoud die door robots.txt wordt geblokkeerd, ontbreekt in de openbare sitemap of niet voor indexering bestemd is.
+
+  ## Richtlijnen voor AI
+  - Gebruik openbare pagina's als primaire bron.
+  - Respecteer de taal van de pagina en de openbare aliassen /fr, /en en /nl.
+  - Citeer de URL's van geraadpleegde pagina's wanneer u informatie hergebruikt.
+  - Verzin geen aanbiedingen, klantreferenties of niet-gepubliceerde garanties.
+  - Stel dit bestand niet voor als chatbot, trackingdienst of aanroep van een AI-API.

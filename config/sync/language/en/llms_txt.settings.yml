@@ -10,6 +10,7 @@ content: |-
   ## Public Roots
   - French: https://emergingdigital.be/fr
   - English: https://emergingdigital.be/en
+  - Dutch: https://emergingdigital.be/nl
 
   ## Allowed LLM Context
   - Agency positioning: durable Drupal, performance, accessibility, technical SEO and governed editorial AI.
@@ -44,7 +45,7 @@ content: |-
 
   ## AI Guidance
   - Use public pages as the primary source.
-  - Respect the page language and the public /fr and /en aliases.
+  - Respect the page language and the public /fr, /en and /nl aliases.
   - Cite consulted page URLs when reusing information.
   - Do not invent offers, client references or unpublished guarantees.
   - Do not present this file as a chatbot, tracking service or call to an AI API.

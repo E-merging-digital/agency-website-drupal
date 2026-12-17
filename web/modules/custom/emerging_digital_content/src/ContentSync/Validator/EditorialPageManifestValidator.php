@@ -105,7 +105,8 @@ final class EditorialPageManifestValidator {
         $order[] = $reference;
       }
       foreach ($by_id as $component_id => $localized) {
-        if (isset($localized[$language]) && !in_array($component_id, $order, TRUE)) {
+        // PHP converts numeric string keys to integers.
+        if (isset($localized[$language]) && !in_array((string) $component_id, $order, TRUE)) {
           throw new \InvalidArgumentException('Unreferenced component translation.');
         }
       }
@@ -213,7 +214,8 @@ final class EditorialPageManifestValidator {
     if ($allow_new && $uuid === NULL && $revision === NULL) {
       return;
     }
-    if (!is_string($uuid) || !is_int($revision) || $revision <= 0) {
+    // Reject surrounding whitespace before the historical UUID checks.
+    if (!is_string($uuid) || trim($uuid) !== $uuid || !is_int($revision) || $revision <= 0) {
       throw new \InvalidArgumentException('Expected UUID and positive revision.');
     }
     // UUID syntax and duplicate detection are delegated to Content Sync.

@@ -49,6 +49,25 @@ final class EditorialPageManifestValidatorTest extends TestCase {
   }
 
   /**
+   * Retains numeric component identifiers as strings in localized orders.
+   */
+  public function testValidNumericComponentIdentifier(): void {
+    $manifest = self::fixture();
+    $manifest['page']['components'][1]['id'] = '123';
+    $manifest['page']['translations']['en']['component_ids'][0] = '123';
+    $manifest['page']['translations']['nl']['component_ids'][0] = '123';
+    self::assertSame([
+      'result' => 'VALID_STRUCTURE',
+      'component_order' => [
+        'fr' => ['sample.hero'],
+        'en' => ['123', 'sample.hero'],
+        'nl' => ['123'],
+      ],
+      'media_count' => 1,
+    ], (new EditorialPageManifestValidator())->validate($manifest));
+  }
+
+  /**
    * Rejects unsupported shapes, identities, references and publication intent.
    */
   public function testRejectsInvalidManifest(): void {
@@ -72,6 +91,10 @@ final class EditorialPageManifestValidatorTest extends TestCase {
     $bad = self::fixture();
     $bad['page']['components'][0]['legacy_uuid'] = $bad['page']['legacy_uuid'];
     $cases['duplicate UUID'] = $bad;
+
+    $bad = self::fixture();
+    $bad['page']['components'][0]['legacy_uuid'] = $bad['page']['legacy_uuid'] . "\n";
+    $cases['duplicate UUID with trailing newline'] = $bad;
 
     $bad = self::fixture();
     $bad['page']['components'][0]['expected_revision_id'] = 0;

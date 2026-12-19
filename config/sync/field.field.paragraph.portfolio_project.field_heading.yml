@@ -1,0 +1,19 @@
+uuid: d5d750a8-34bc-4d9b-bd89-a27c09b7115a
+langcode: fr
+status: true
+dependencies:
+  config:
+    - field.storage.paragraph.field_heading
+    - paragraphs.paragraphs_type.portfolio_project
+id: paragraph.portfolio_project.field_heading
+field_name: field_heading
+entity_type: paragraph
+bundle: portfolio_project
+label: 'Nom du projet'
+description: ''
+required: true
+translatable: true
+default_value: {  }
+default_value_callback: ''
+settings: {  }
+field_type: string

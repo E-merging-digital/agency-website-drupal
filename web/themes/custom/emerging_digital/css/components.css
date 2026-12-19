@@ -2200,3 +2200,77 @@ html[lang="en"] .ed-section__content--contact-form .js-form-required::after {
     transition: none;
   }
 }
+
+/* Portfolio project cards: a full-width, uncropped capture and concise copy. */
+.ed-section--portfolio-project {
+  padding-block: clamp(0.75rem, 2vw, 1.5rem);
+}
+
+.ed-portfolio-project {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.ed-portfolio-project--no-capture {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ed-portfolio-project__capture {
+  display: grid;
+  align-self: stretch;
+  align-items: center;
+  min-width: 0;
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+  background: var(--color-surface);
+}
+
+.ed-portfolio-project__capture p {
+  margin: 0;
+}
+
+.ed-portfolio-project__capture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.ed-portfolio-project__copy {
+  min-width: 0;
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+  overflow-wrap: anywhere;
+}
+
+.ed-portfolio-project__title {
+  margin: 0 0 var(--space-3);
+  font-size: clamp(1.45rem, 2.5vw, 2rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.ed-portfolio-project__description {
+  color: var(--color-muted);
+  line-height: 1.6;
+}
+
+.ed-portfolio-project__description ul {
+  padding-inline-start: 1.2em;
+}
+
+.ed-portfolio-project__link {
+  margin-top: var(--space-4);
+}
+
+@media (max-width: 48rem) {
+  .ed-portfolio-project {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

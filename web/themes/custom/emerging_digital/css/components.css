@@ -658,6 +658,10 @@ button:focus-visible,
   overflow-wrap: anywhere;
 }
 
+.ed-section--text-block .ed-section__content img {
+  height: auto;
+}
+
 .ed-section__content iframe {
   display: block;
   width: 100%;

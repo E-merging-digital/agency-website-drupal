@@ -1,0 +1,24 @@
+uuid: 142fcb47-71a9-41c3-a582-12b129aec276
+langcode: fr
+status: true
+dependencies:
+  config:
+    - field.storage.paragraph.field_portfolio_capture
+    - filter.format.basic_html
+    - paragraphs.paragraphs_type.portfolio_project
+  module:
+    - text
+id: paragraph.portfolio_project.field_portfolio_capture
+field_name: field_portfolio_capture
+entity_type: paragraph
+bundle: portfolio_project
+label: 'Capture du projet'
+description: 'Insérer une capture authentique avec texte alternatif via le bouton Image.'
+required: false
+translatable: true
+default_value: {  }
+default_value_callback: ''
+settings:
+  allowed_formats:
+    - basic_html
+field_type: text_long

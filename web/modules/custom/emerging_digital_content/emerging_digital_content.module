@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\emerging_digital_content\ContentSync\EditorialPageProposal;
 use Drupal\node\NodeInterface;
 
 /**
@@ -27,6 +28,13 @@ function emerging_digital_content_form_alter(array &$form, FormStateInterface $f
   }
 
   \Drupal::service('honeypot')->addFormProtection($form, $form_state, ['honeypot']);
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for the existing Page edit form.
+ */
+function emerging_digital_content_form_node_page_edit_form_alter(array &$form, FormStateInterface $form_state, string $form_id): void {
+  EditorialPageProposal::alter($form, $form_state);
 }
 
 /**

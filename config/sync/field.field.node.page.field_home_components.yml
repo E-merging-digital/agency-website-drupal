@@ -9,6 +9,7 @@ dependencies:
     - paragraphs.paragraphs_type.case_clients
     - paragraphs.paragraphs_type.cta
     - paragraphs.paragraphs_type.hero
+    - paragraphs.paragraphs_type.portfolio_project
     - paragraphs.paragraphs_type.services
     - paragraphs.paragraphs_type.text_block
     - paragraphs.paragraphs_type.trust_list
@@ -35,6 +36,7 @@ settings:
       case_clients: case_clients
       trust_list: trust_list
       cta: cta
+      portfolio_project: portfolio_project
     negate: 0
     target_bundles_drag_drop:
       ai_features:
@@ -48,6 +50,9 @@ settings:
         enabled: true
       hero:
         weight: 1
+        enabled: true
+      portfolio_project:
+        weight: 8
         enabled: true
       services:
         weight: 3

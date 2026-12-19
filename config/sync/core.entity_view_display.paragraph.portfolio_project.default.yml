@@ -1,0 +1,54 @@
+uuid: 267cf7b8-f09e-41db-af82-a8a402cf1798
+langcode: fr
+status: true
+dependencies:
+  config:
+    - field.field.paragraph.portfolio_project.field_heading
+    - field.field.paragraph.portfolio_project.field_link
+    - field.field.paragraph.portfolio_project.field_portfolio_capture
+    - field.field.paragraph.portfolio_project.field_text
+    - paragraphs.paragraphs_type.portfolio_project
+  module:
+    - link
+    - text
+id: paragraph.portfolio_project.default
+targetEntityType: paragraph
+bundle: portfolio_project
+mode: default
+content:
+  field_heading:
+    type: string
+    label: hidden
+    settings:
+      link_to_entity: false
+      link_rel: canonical
+    third_party_settings: {  }
+    weight: 0
+    region: content
+  field_link:
+    type: link
+    label: hidden
+    settings:
+      trim_length: 80
+      url_only: false
+      url_plain: false
+      rel: ''
+      target: ''
+    third_party_settings: {  }
+    weight: 3
+    region: content
+  field_portfolio_capture:
+    type: text_default
+    label: hidden
+    settings: {  }
+    third_party_settings: {  }
+    weight: 1
+    region: content
+  field_text:
+    type: text_default
+    label: hidden
+    settings: {  }
+    third_party_settings: {  }
+    weight: 2
+    region: content
+hidden: {  }

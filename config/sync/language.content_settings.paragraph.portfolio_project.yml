@@ -1,0 +1,18 @@
+uuid: e94c1dc0-edc7-45c0-a321-dc85b8812215
+langcode: fr
+status: true
+dependencies:
+  config:
+    - paragraphs.paragraphs_type.portfolio_project
+  module:
+    - content_translation
+third_party_settings:
+  content_translation:
+    enabled: true
+    bundle_settings:
+      untranslatable_fields_hide: '0'
+id: paragraph.portfolio_project
+target_entity_type_id: paragraph
+target_bundle: portfolio_project
+default_langcode: site_default
+language_alterable: true

@@ -1,0 +1,16 @@
+<section{{ attributes.addClass('ed-section', 'ed-section--portfolio-project') }}>
+  <div class="ed-container">
+    <article class="ed-portfolio-project{% if not paragraph.field_portfolio_capture.value %} ed-portfolio-project--no-capture{% endif %}">
+      {% if paragraph.field_portfolio_capture.value %}
+        <div class="ed-portfolio-project__capture">
+          {{ content.field_portfolio_capture }}
+        </div>
+      {% endif %}
+      <div class="ed-portfolio-project__copy">
+        <h2 class="ed-portfolio-project__title">{{ paragraph.field_heading.value }}</h2>
+        <div class="ed-portfolio-project__description">{{ content.field_text }}</div>
+        <div class="ed-portfolio-project__link">{{ content.field_link }}</div>
+      </div>
+    </article>
+  </div>
+</section>

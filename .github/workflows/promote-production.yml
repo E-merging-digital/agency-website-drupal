@@ -168,23 +168,72 @@ jobs:
           )
 
       - name: Verify exact terminal PREPROD run
+        id: preprod
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PREPROD_RUN: ${{ steps.auth.outputs.preprod_run }}
+          CANDIDATE_SHA: ${{ steps.auth.outputs.candidate_sha }}
         shell: bash
         run: |
           set -euo pipefail
           run_json="$RUNNER_TEMP/preprod-run.json"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREPROD_RUN" > "$run_json"
+          test "$(jq -r '.id' "$run_json")" = "$PREPROD_RUN"
           test "$(jq -r '.path' "$run_json")" = '.github/workflows/deploy-preproduction.yml'
           test "$(jq -r '.event' "$run_json")" = 'workflow_run'
           test "$(jq -r '.status' "$run_json")" = 'completed'
           test "$(jq -r '.conclusion' "$run_json")" = 'success'
+          attempt="$(jq -er '.run_attempt | select(type == "number" and . > 0 and floor == .)' "$run_json")"
+
+          # The evidence name is shared by all attempts. Only the successful
+          # latest attempt's exact upload window can identify its artifact.
+          jobs_json="$RUNNER_TEMP/preprod-jobs.json"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$PREPROD_RUN/attempts/$attempt/jobs?per_page=100" | jq -s '.' > "$jobs_json"
+          upload_window="$(jq -cer --argjson attempt "$attempt" --arg run "$PREPROD_RUN" '
+            def epoch:
+              . as $iso | fromdateiso8601 |
+              if todateiso8601 == $iso then . else error("Invalid UTC timestamp") end;
+            [.[].jobs[]] as $jobs |
+            select(length > 0 and all(.[]; .total_count == ($jobs | length))) |
+            [$jobs[] | select(.name == "Deploy immutable candidate and validate PREPROD")] |
+            select(length == 1) | .[0] |
+            select((.run_id | tostring) == $run and .run_attempt == $attempt and .status == "completed" and .conclusion == "success") |
+            [.steps[] | select(.name == "Upload PREPROD evidence")] |
+            select(length == 1) | .[0] |
+            select(.status == "completed" and .conclusion == "success") |
+            [(.started_at | epoch), (.completed_at | epoch)] |
+            select(.[0] <= .[1])
+          ' "$jobs_json")"
+
+          proof_name="agency-preproduction-evidence-$CANDIDATE_SHA-$PREPROD_RUN"
+          artifacts_json="$RUNNER_TEMP/preprod-artifacts.json"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$PREPROD_RUN/artifacts?per_page=100&name=$proof_name" | jq -s '.' > "$artifacts_json"
+          artifact_id="$(jq -er --arg name "$proof_name" --arg run "$PREPROD_RUN" --argjson window "$upload_window" '
+            def epoch:
+              . as $iso | fromdateiso8601 |
+              if todateiso8601 == $iso then . else error("Invalid UTC timestamp") end;
+            [.[].artifacts[]] as $artifacts |
+            select(length > 0 and all(.[]; .total_count == ($artifacts | length))) |
+            [$artifacts[] |
+              select(.name == $name and (.workflow_run.id | tostring) == $run and .expired == false) |
+              (.created_at | epoch) as $created |
+              select($created >= $window[0] and $created <= $window[1])
+            ] | select(length == 1) | .[0].id |
+            select(type == "number" and . > 0 and floor == .)
+          ' "$artifacts_json")"
+
+          # Fail closed if a newer attempt started while selecting evidence.
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREPROD_RUN" > "$run_json"
+          jq -e --arg run "$PREPROD_RUN" --argjson attempt "$attempt" '
+            (.id | tostring) == $run and .run_attempt == $attempt and
+            .status == "completed" and .conclusion == "success"
+          ' "$run_json" > /dev/null
+          echo "evidence_artifact_id=$artifact_id" >> "$GITHUB_OUTPUT"
 
       - name: Download exact PREPROD terminal evidence
         uses: actions/download-artifact@v5
         with:
-          name: agency-preproduction-evidence-${{ steps.auth.outputs.candidate_sha }}-${{ steps.auth.outputs.preprod_run }}
+          artifact-ids: ${{ steps.preprod.outputs.evidence_artifact_id }}
           path: artifacts/preproduction-proof
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ steps.auth.outputs.preprod_run }}

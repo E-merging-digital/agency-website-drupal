@@ -97,11 +97,15 @@ final class EditorialPageProposal {
       || !$page->get('title')->access('edit', $account)) {
       return FALSE;
     }
-    // A published NL page is outside the present proposal policy.
+    // Only the already published Dutch Portfolio is admitted on explicit
+    // PREPROD. All other published Dutch pages remain outside proposal policy.
     if (!in_array($page->language()->getId(), ['fr', 'en', 'nl'], TRUE)) {
       return FALSE;
     }
-    if ($page->language()->getId() === 'nl' && $page->isPublished()) {
+    if ($page->language()->getId() === 'nl' && $page->isPublished()
+      && ($page->uuid() !== '28345cad-8947-4f91-b77e-9251609a5bcc'
+        || \Drupal::config('config_split.config_split.preproduction')->get('status') !== TRUE
+        || \Drupal::config('config_split.config_split.production')->get('status') !== FALSE)) {
       return FALSE;
     }
     try {
@@ -199,8 +203,9 @@ final class EditorialPageProposal {
     }
     if ($identity['langcode'] === 'nl') {
       $candidate = $object->buildEntity($form, $form_state);
-      if (!$candidate instanceof NodeInterface || $candidate->isPublished()) {
-        $form_state->setErrorByName('status', t('The Dutch proposal must remain unpublished.'));
+      if (!$candidate instanceof NodeInterface
+        || $candidate->isPublished() !== $fresh->getTranslation('nl')->isPublished()) {
+        $form_state->setErrorByName('status', t('The Dutch proposal must keep its original publication status.'));
       }
     }
   }

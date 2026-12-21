@@ -231,12 +231,84 @@ jobs:
           echo "evidence_artifact_id=$artifact_id" >> "$GITHUB_OUTPUT"
 
       - name: Download exact PREPROD terminal evidence
-        uses: actions/download-artifact@v5
-        with:
-          artifact-ids: ${{ steps.preprod.outputs.evidence_artifact_id }}
-          path: artifacts/preproduction-proof
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ steps.auth.outputs.preprod_run }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVIDENCE_ARTIFACT_ID: ${{ steps.preprod.outputs.evidence_artifact_id }}
+          PREPROD_RUN: ${{ steps.auth.outputs.preprod_run }}
+          CANDIDATE_SHA: ${{ steps.auth.outputs.candidate_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # download-artifact lists latest-by-name before filtering IDs.
+          # The verified ID must be downloaded directly, without that filter.
+          python3 - <<'PY'
+          import hashlib
+          import io
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import shutil
+          import stat
+          import subprocess
+          import zipfile
+
+          artifact_id = os.environ["EVIDENCE_ARTIFACT_ID"]
+          run_id = os.environ["PREPROD_RUN"]
+          candidate_sha = os.environ["CANDIDATE_SHA"]
+          if not re.fullmatch(r"[1-9][0-9]*", artifact_id):
+              raise SystemExit("Invalid evidence artifact ID")
+          endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{artifact_id}"
+
+          metadata = json.loads(subprocess.check_output(["gh", "api", endpoint]))
+          if (metadata["id"] != int(artifact_id)
+              or metadata["name"] != f"agency-preproduction-evidence-{candidate_sha}-{run_id}"
+              or metadata["workflow_run"]["id"] != int(run_id)
+              or metadata["expired"] is not False):
+              raise SystemExit("Evidence artifact metadata mismatch")
+          digest = metadata["digest"]
+          if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+              raise SystemExit("Invalid evidence artifact digest")
+
+          payload = subprocess.check_output(["gh", "api", endpoint + "/zip"])
+          if ("size_in_bytes" in metadata and len(payload) != metadata["size_in_bytes"]
+              or "sha256:" + hashlib.sha256(payload).hexdigest() != digest):
+              raise SystemExit("Evidence artifact integrity mismatch")
+
+          proof = Path("artifacts/preproduction-proof")
+          if proof.parent.is_symlink() or not proof.parent.is_dir():
+              raise SystemExit("Unsafe evidence parent directory")
+
+          with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+              entries = {}
+              for info in archive.infolist():
+                  name = info.filename
+                  parts = tuple((name[:-1] if info.is_dir() else name).split("/"))
+                  mode = stat.S_IFMT(info.external_attr >> 16)
+                  if (name != info.orig_filename or "\\" in name
+                      or any(part in ("", ".", "..") for part in parts)
+                      or ":" in parts[0] or parts in entries
+                      or mode not in (0, stat.S_IFDIR if info.is_dir() else stat.S_IFREG)):
+                      raise SystemExit("Unsafe or duplicate evidence archive entry")
+                  entries[parts] = info
+              for parts in entries:
+                  if any(parent in entries and not entries[parent].is_dir()
+                         for parent in (parts[:i] for i in range(1, len(parts)))):
+                      raise SystemExit("Conflicting evidence archive entries")
+              if not entries or archive.testzip() is not None:
+                  raise SystemExit("Invalid evidence archive")
+
+              proof.mkdir()
+              for parts, info in entries.items():
+                  target = proof.joinpath(*parts)
+                  if info.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      with archive.open(info) as source, target.open("xb") as destination:
+                          shutil.copyfileobj(source, destination)
+          print(f"Downloaded verified PREPROD evidence artifact {artifact_id}")
+          PY
 
       - name: Bind PREPROD SUCCESS to exact candidate identity
         env:

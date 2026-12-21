@@ -98,15 +98,18 @@ final class EditorialPageProposal {
       return FALSE;
     }
     // Only the already published Dutch Portfolio is admitted on explicit
-    // PREPROD. All other published Dutch pages remain outside proposal policy.
+    // PREPROD or PROD. All other published Dutch pages remain outside policy.
     if (!in_array($page->language()->getId(), ['fr', 'en', 'nl'], TRUE)) {
       return FALSE;
     }
-    if ($page->language()->getId() === 'nl' && $page->isPublished()
-      && ($page->uuid() !== '28345cad-8947-4f91-b77e-9251609a5bcc'
-        || \Drupal::config('config_split.config_split.preproduction')->get('status') !== TRUE
-        || \Drupal::config('config_split.config_split.production')->get('status') !== FALSE)) {
-      return FALSE;
+    if ($page->language()->getId() === 'nl' && $page->isPublished()) {
+      $preproduction = \Drupal::config('config_split.config_split.preproduction')->get('status');
+      $production = \Drupal::config('config_split.config_split.production')->get('status');
+      if ($page->uuid() !== '28345cad-8947-4f91-b77e-9251609a5bcc'
+        || !(($preproduction === TRUE && $production === FALSE)
+          || ($preproduction === FALSE && $production === TRUE))) {
+        return FALSE;
+      }
     }
     try {
       $catalog = \Drupal::service('emerging_digital_content.content_sync_catalog_loader')->load();

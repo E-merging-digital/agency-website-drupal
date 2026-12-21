@@ -269,9 +269,9 @@ final class EditorialPageProposalTest extends BrowserTestBase {
   }
 
   /**
-   * Only the published Portfolio can be staged in explicit PREPROD.
+   * Only the published Portfolio can be staged in explicit PREPROD or PROD.
    */
-  public function testPublishedDutchPortfolioPreproductionOnly(): void {
+  public function testPublishedDutchPortfolioExplicitEnvironmentOnly(): void {
     $page = $this->loadPage();
     $page->getTranslation('nl')->setPublished();
     $page->setNewRevision(TRUE);
@@ -297,6 +297,10 @@ final class EditorialPageProposalTest extends BrowserTestBase {
     self::assertFalse(EditorialPageProposal::canStage($nl, $this->loggedInUser));
     $this->config('config_split.config_split.production')->set('status', FALSE)->save();
     self::assertTrue(EditorialPageProposal::canStage($nl, $this->loggedInUser));
+    $this->config('config_split.config_split.preproduction')->set('status', FALSE)->save();
+    self::assertFalse(EditorialPageProposal::canStage($nl, $this->loggedInUser));
+    $this->config('config_split.config_split.production')->set('status', TRUE)->save();
+    self::assertTrue(EditorialPageProposal::canStage($nl, $this->loggedInUser));
 
     $other = Node::create([
       'type' => 'page', 'langcode' => 'nl', 'title' => 'Other published page',
@@ -308,7 +312,7 @@ final class EditorialPageProposalTest extends BrowserTestBase {
     self::assertNotFalse($reader);
     self::assertFalse(EditorialPageProposal::canStage($nl, $reader));
 
-    // Staging is unsaved; attempted depublishing is rejected by native Save.
+    // PROD staging is unsaved; native Save rejects attempted depublishing.
     $this->loadProposal('nl', TRUE);
     self::assertSame($before, $this->snapshot($this->loadPage()));
     $this->submitForm(['status[value]' => FALSE], 'Save');

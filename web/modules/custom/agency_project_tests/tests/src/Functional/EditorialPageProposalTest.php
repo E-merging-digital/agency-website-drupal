@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\agency_project_tests\Functional;
 
+use Drupal\config_split\Entity\ConfigSplitEntity;
 use Drupal\Core\Config\MemoryStorage;
 use Drupal\Core\Entity\Entity\EntityFormDisplay;
+use Drupal\emerging_digital_content\ContentSync\EditorialPageProposal;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\filter\Entity\FilterFormat;
@@ -34,6 +36,7 @@ final class EditorialPageProposalTest extends BrowserTestBase {
     'node', 'language', 'content_translation', 'filter', 'text', 'file',
     'paragraphs', 'path', 'path_alias', 'canvas', 'default_content',
     'menu_link_content', 'pathauto', 'serialization', 'hal', 'taxonomy',
+    'config_split',
   ];
 
   /**
@@ -122,6 +125,7 @@ final class EditorialPageProposalTest extends BrowserTestBase {
       'targetEntityType' => 'node', 'bundle' => 'page',
       'mode' => 'default', 'status' => TRUE,
     ])->setComponent('title', ['type' => 'string_textfield'])
+      ->setComponent('status', ['type' => 'boolean_checkbox'])
       ->setComponent('field_home_components', [
         'type' => 'paragraphs',
         'settings' => ['edit_mode' => 'open', 'form_display_mode' => 'default'],
@@ -130,6 +134,7 @@ final class EditorialPageProposalTest extends BrowserTestBase {
     $editor = $this->drupalCreateUser([
       'access content', 'edit any page content', 'translate page node',
       'view own unpublished content', 'use text format proposal_html',
+      'administer node published status',
     ]);
     self::assertNotFalse($editor);
 
@@ -148,6 +153,7 @@ final class EditorialPageProposalTest extends BrowserTestBase {
     }
     $page = Node::create([
       'type' => 'page', 'langcode' => 'fr', 'title' => 'FR original',
+      'uuid' => '28345cad-8947-4f91-b77e-9251609a5bcc',
       'status' => TRUE, 'uid' => $editor->id(),
       'field_home_components' => $components,
     ]);
@@ -233,6 +239,12 @@ final class EditorialPageProposalTest extends BrowserTestBase {
     // NL may be edited only as a draft.
     $this->loadProposal('nl');
     $before_nl = $this->snapshot($saved);
+    $before_nl_revision = (int) $saved->getRevisionId();
+    $this->submitForm(['status[value]' => TRUE], 'Save');
+    $this->assertSession()->pageTextContains('The Dutch proposal must keep its original publication status.');
+    self::assertSame($before_nl_revision, (int) $this->loadPage()->getRevisionId());
+    self::assertSame($before_nl, $this->snapshot($this->loadPage()));
+    $this->loadProposal('nl');
     $this->submitForm([], 'Save');
     $saved = $this->loadPage();
     $after_nl = $this->snapshot($saved);
@@ -254,6 +266,70 @@ final class EditorialPageProposalTest extends BrowserTestBase {
     self::assertSame($conflict_revision, (int) $this->loadPage()->getRevisionId());
     self::assertSame($conflict, $this->snapshot($this->loadPage()));
     $this->assertSession()->pageTextContains('The target revision or editing access has changed.');
+  }
+
+  /**
+   * Only the published Portfolio can be staged in explicit PREPROD.
+   */
+  public function testPublishedDutchPortfolioPreproductionOnly(): void {
+    $page = $this->loadPage();
+    $page->getTranslation('nl')->setPublished();
+    $page->setNewRevision(TRUE);
+    $page->save();
+    $page = $this->loadPage();
+    $nl = $page->getTranslation('nl');
+    $before = $this->snapshot($page);
+    $revision = (int) $page->getRevisionId();
+
+    // Missing environment state must fail closed, even for the exact UUID.
+    self::assertFalse(EditorialPageProposal::canStage($nl, $this->loggedInUser));
+    foreach (['preproduction', 'production'] as $environment) {
+      ConfigSplitEntity::create([
+        'id' => $environment,
+        'label' => $environment,
+        'storage' => 'collection',
+        'status' => FALSE,
+      ])->save();
+    }
+    self::assertFalse(EditorialPageProposal::canStage($nl, $this->loggedInUser));
+    $this->config('config_split.config_split.preproduction')->set('status', TRUE)->save();
+    $this->config('config_split.config_split.production')->set('status', TRUE)->save();
+    self::assertFalse(EditorialPageProposal::canStage($nl, $this->loggedInUser));
+    $this->config('config_split.config_split.production')->set('status', FALSE)->save();
+    self::assertTrue(EditorialPageProposal::canStage($nl, $this->loggedInUser));
+
+    $other = Node::create([
+      'type' => 'page', 'langcode' => 'nl', 'title' => 'Other published page',
+      'status' => TRUE, 'uid' => $this->loggedInUser->id(),
+    ]);
+    $other->save();
+    self::assertFalse(EditorialPageProposal::canStage($other, $this->loggedInUser));
+    $reader = $this->drupalCreateUser(['access content']);
+    self::assertNotFalse($reader);
+    self::assertFalse(EditorialPageProposal::canStage($nl, $reader));
+
+    // Staging is unsaved; attempted depublishing is rejected by native Save.
+    $this->loadProposal('nl', TRUE);
+    self::assertSame($before, $this->snapshot($this->loadPage()));
+    $this->submitForm(['status[value]' => FALSE], 'Save');
+    $this->assertSession()->pageTextContains('The Dutch proposal must keep its original publication status.');
+    self::assertSame($revision, (int) $this->loadPage()->getRevisionId());
+    self::assertSame($before, $this->snapshot($this->loadPage()));
+
+    $this->loadProposal('nl', TRUE);
+    $this->submitForm([], 'Save');
+    $saved = $this->loadPage();
+    $after = $this->snapshot($saved);
+    self::assertNotSame($revision, (int) $saved->getRevisionId());
+    self::assertTrue($after['nl']['published']);
+    self::assertSame('NL proposal', $after['nl']['title']);
+    self::assertSame($before['nl']['alias'], $after['nl']['alias']);
+    self::assertCount(3, $after['nl']['components']);
+    self::assertSame('NL new', $after['nl']['components'][2]['text']);
+    self::assertSame(array_column($before['nl']['components'], 'uuid'), array_slice(array_column($after['nl']['components'], 'uuid'), 0, 2));
+    self::assertSame($before['fr'], $after['fr']);
+    self::assertSame($before['en'], $after['en']);
+    self::assertSame($before, $this->snapshot($this->loadPage($revision)));
   }
 
   /**

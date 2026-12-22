@@ -10,7 +10,7 @@ default:
       value: true
   title:
     -
-      value: 'Cas clients'
+      value: 'Nos réalisations'
   menu_name:
     -
       value: main
@@ -34,3 +34,12 @@ default:
   revision_translation_affected:
     -
       value: true
+translations:
+  en:
+    title:
+      -
+        value: 'Our work'
+  nl:
+    title:
+      -
+        value: 'Onze realisaties'

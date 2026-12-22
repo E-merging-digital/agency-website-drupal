@@ -25,7 +25,7 @@ final class MainNavigationDefaultContentTest extends TestCase {
       '0160a2d4-d1fa-48e3-94e4-06159373cbe6' => ['Accueil', 'internal:/accueil', 0],
       'c0ad4c7b-a29c-4cc4-9788-1b70c9f23ec0' => ['Services', 'internal:/services', 1],
       '18daf97a-ac29-4a89-8b90-85eeb7f6739c' => ['IA & Drupal', 'internal:/ia-drupal', 2],
-      'ff24fa4f-99d3-4e46-91ab-22f6aac0b42e' => ['Cas clients', 'internal:/cas-clients', 3],
+      'ff24fa4f-99d3-4e46-91ab-22f6aac0b42e' => ['Nos réalisations', 'internal:/cas-clients', 3],
       '4220d840-7314-4726-955a-2ca1c9f6cde5' => ['Blog', 'internal:/blog', 4],
       '6f2663ee-2902-4e9f-887e-3e14a53026c6' => ['Contact', 'internal:/contact', 5],
     ];
@@ -51,6 +51,13 @@ final class MainNavigationDefaultContentTest extends TestCase {
       self::assertSame($uri, $definition['default']['link'][0]['uri'] ?? NULL);
       self::assertSame($weight, $definition['default']['weight'][0]['value'] ?? NULL);
       self::assertFalse($definition['default']['expanded'][0]['value'] ?? TRUE);
+
+      if ($uuid === 'ff24fa4f-99d3-4e46-91ab-22f6aac0b42e') {
+        self::assertSame([
+          'en' => ['title' => [['value' => 'Our work']]],
+          'nl' => ['title' => [['value' => 'Onze realisaties']]],
+        ], $definition['translations'] ?? []);
+      }
     }
   }
 
